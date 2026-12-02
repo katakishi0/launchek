@@ -12,9 +12,11 @@ cargo test --manifest-path NativeRust/Cargo.toml --locked
 cargo build --manifest-path NativeRust/Cargo.toml --locked --release
 ```
 
-O `.exe` fica em `NativeRust/target/release/vkxd-launcher.exe`. O workflow `.github/workflows/native-rust.yml` executa formatação e testes, compila x64 em Windows e tenta abrir o executável. O smoke test procura uma janela cujo título começa com “VKxd Launcher” e envia uma sondagem de resposta à janela antes de fechar o processo. Esse teste de CI é a validação real de janela; uma compilação local ou `cargo check` sozinhos não comprovam que a janela abre.
+O `.exe` fica em `NativeRust/target/release/vkxd-launcher.exe`. O workflow `.github/workflows/native-rust.yml` executa formatação, testes, build x64 no Windows e um smoke test que exige o título exato da janela principal `VKxd Launcher — Rust nativo` e uma resposta à sondagem `WM_NULL`. Uma compilação local ou `cargo check` sozinhos não comprovam que a janela abre.
 
-Falhas de inicialização e panics são registradas em `launcher.log` na pasta de dados local do aplicativo (normalmente `%LOCALAPPDATA%\VKxd\LauncherRust\launcher.log`); em Windows o app também tenta exibir um diálogo de erro.
+## Diagnóstico de inicialização
+
+Falhas de inicialização e panics são registradas em `launcher.log` na pasta de dados local do aplicativo (normalmente `%LOCALAPPDATA%\VKxd\LauncherRust\launcher.log`); no Windows, o app também tenta exibir um diálogo de erro.
 
 ## O que o launcher faz
 
@@ -36,4 +38,6 @@ Para perfis DXVK, o launcher pode definir `DXVK_HUD`, desativar o cache de estad
 
 DXVK e VKD3D-Proton são projetos voltados principalmente a Wine/Proton; o uso nativo no Windows não é garantia de suporte a jogos. A instalação local de DLLs pode causar falhas, corrupção de arquivos ou alertas e banimento por anti-cheat. Só aplique em jogos que você controla, feche o jogo antes de alterar os arquivos e mantenha cópias de segurança. As camadas não substituem um driver Vulkan compatível, e o launcher não promete compatibilidade ou ganhos de desempenho.
 
-O smoke test de janela é executado por GitHub Actions no Windows. Neste ambiente de desenvolvimento foi possível rodar testes unitários, compilar para Windows x64 e gerar um executável, mas não iniciar uma janela Windows para confirmar comportamento visual. Consulte também as [notas técnicas dos pacotes e fontes upstream](INTEGRATION_NOTES.md).
+## Validação de janela
+
+A execução Actions `46991142390` passou formatação, 19 testes e build Windows. O smoke test antigo, porém, aceitou qualquer janela com título começando por `VKxd Launcher`; o log mostra que ele encontrou **`VKxd Launcher — falha ao abrir`**, que é o diálogo de erro exibido quando `run_app()` falha, e não a janela principal. Portanto, essa execução **não valida uma janela funcional**, apesar do status verde do workflow. O smoke foi corrigido para exigir o título exato da janela principal e, em caso de falha, imprimir o log de inicialização. A nova validação Windows está pendente. Consulte também as [notas técnicas dos pacotes e fontes upstream](INTEGRATION_NOTES.md).
