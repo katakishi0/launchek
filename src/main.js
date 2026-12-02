@@ -251,6 +251,8 @@ async function createFork() {
   await refreshSource(source.id);
 }
 async function initialize() {
+  // Paint the dashboard shell before desktop IPC; hardware enumeration may take time.
+  renderApp();
   if (desktop) {
     try {
       const [games, hardware] = await Promise.all([desktop.listGames(), desktop.readHardware()]);

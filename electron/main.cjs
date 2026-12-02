@@ -6,6 +6,7 @@ const { randomUUID } = require('node:crypto');
 const si = require('systeminformation');
 
 const isDev = process.argv.includes('--dev');
+const isSmoke = process.argv.includes('--smoke');
 const storePath = () => path.join(app.getPath('userData'), 'library.json');
 let mainWindow;
 
@@ -24,6 +25,13 @@ async function writeGames(games) {
   const temp = `${file}.tmp`;
   await fs.writeFile(temp, JSON.stringify({ games }, null, 2), 'utf8');
   await fs.rename(temp, file);
+}
+
+function logDesktop(message) {
+  const file = path.join(app.getPath('userData'), 'launcher.log');
+  void fs.mkdir(path.dirname(file), { recursive: true })
+    .then(() => fs.appendFile(file, `${new Date().toISOString()} ${message}\n`, 'utf8'))
+    .catch(() => {});
 }
 
 function isIntegratedGpu(model = '') {
@@ -137,8 +145,81 @@ function createWindow() {
     if (!isLocalFile && !isDevUrl) event.preventDefault();
   });
 
-  if (isDev) mainWindow.loadURL('http://127.0.0.1:3000');
-  else mainWindow.loadFile(path.join(app.getAppPath(), 'dist', 'index.html'));
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (!isMainFrame) return;
+    const message = `Main frame load failed (${errorCode}): ${errorDescription} at ${validatedURL}`;
+    logDesktop(message);
+    if (isSmoke) {
+      console.error(`SMOKE_FAILED ${message}`);
+      app.exit(1);
+    }
+  });
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    const message = `Renderer process exited: ${details.reason} (code ${details.exitCode})`;
+    logDesktop(message);
+    if (isSmoke) {
+      console.error(`SMOKE_FAILED ${message}`);
+      app.exit(1);
+    }
+  });
+
+  const loadPromise = isDev
+    ? mainWindow.loadURL('http://127.0.0.1:3000')
+    : mainWindow.loadFile(path.join(app.getAppPath(), 'dist', 'index.html'));
+  loadPromise.catch((error) => {
+    const message = `Could not load the launcher UI: ${error?.stack || error}`;
+    logDesktop(message);
+    if (isSmoke) {
+      console.error(`SMOKE_FAILED ${message}`);
+      app.exit(1);
+    }
+  });
+  if (isSmoke) void smokeRenderer(mainWindow);
+}
+
+async function smokeRenderer(windowInstance) {
+  const deadline = Date.now() + 20000;
+  let lastState = 'renderer has not returned a DOM state';
+  while (Date.now() < deadline) {
+    if (windowInstance.isDestroyed()) break;
+    try {
+      const state = await windowInstance.webContents.executeJavaScript(`(() => {
+        const root = document.querySelector('#app');
+        const hero = document.querySelector('.hero');
+        const heading = hero?.querySelector('h1');
+        return {
+          title: document.title,
+          rootChildren: root?.children.length || 0,
+          heading: heading?.innerText || heading?.textContent || '',
+          navigationItems: document.querySelectorAll('.nav-item').length,
+          desktopBridge: window.vkxdDesktop?.isDesktop === true,
+          stylesheetCount: document.styleSheets.length,
+          heroBackground: hero ? getComputedStyle(hero).backgroundImage : 'none',
+        };
+      })()`);
+      lastState = JSON.stringify(state);
+      if (
+        state.title === 'VKxd Launcher' &&
+        state.rootChildren > 0 &&
+        state.heading.includes('SEUS JOGOS') &&
+        state.navigationItems >= 7 &&
+        state.desktopBridge &&
+        state.stylesheetCount > 0 &&
+        state.heroBackground !== 'none'
+      ) {
+        console.log(`SMOKE_OK ${lastState}`);
+        app.exit(0);
+        return;
+      }
+    } catch (error) {
+      lastState = error?.message || String(error);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  const message = `Launcher dashboard did not render before timeout: ${lastState}`;
+  logDesktop(message);
+  console.error(`SMOKE_FAILED ${message}`);
+  app.exit(1);
 }
 
 ipcMain.handle('vkxd:games:list', () => readGames());

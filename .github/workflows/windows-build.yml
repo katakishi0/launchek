@@ -33,6 +33,17 @@ jobs:
       - name: Build web interface
         run: pnpm build
 
+      - name: Build unpacked Windows application
+        run: pnpm exec electron-builder --win dir --x64 --publish never
+
+      - name: Smoke test packaged renderer
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:GITHUB_WORKSPACE 'release\win-unpacked\VKxd Launcher.exe'
+          if (-not (Test-Path $exe)) { throw "Packaged executable not found: $exe" }
+          & $exe --smoke
+          if ($LASTEXITCODE -ne 0) { throw "Packaged renderer smoke failed with exit code $LASTEXITCODE" }
+
       - name: Package Windows installer
         run: pnpm exec electron-builder --win nsis --x64 --publish never
 
