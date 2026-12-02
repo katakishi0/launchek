@@ -1,9 +1,13 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
+mod installer;
+
 use directories::ProjectDirs;
 use eframe::egui::{self, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Vec2};
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -15,7 +19,20 @@ const PANEL: Color32 = Color32::from_rgb(16, 26, 42);
 const MUTED: Color32 = Color32::from_rgb(148, 166, 190);
 const WARN: Color32 = Color32::from_rgb(238, 199, 117);
 
-fn main() -> eframe::Result {
+fn main() {
+    install_crash_reporting();
+    if let Err(error) = run_app() {
+        log_startup_error(&error.to_string());
+        #[cfg(windows)]
+        let _ = rfd::MessageDialog::new()
+            .set_title("VKxd Launcher — falha ao abrir")
+            .set_description(format!("Não foi possível iniciar a janela do launcher.\n\n{error}\n\nO diagnóstico foi salvo na pasta de dados local do app."))
+            .set_level(rfd::MessageLevel::Error)
+            .show();
+    }
+}
+
+fn run_app() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1280.0, 820.0])
@@ -28,6 +45,38 @@ fn main() -> eframe::Result {
         options,
         Box::new(|cc| Ok(Box::new(LauncherApp::new(cc)))),
     )
+}
+
+fn install_crash_reporting() {
+    let log_path = data_file().with_file_name("launcher.log");
+    std::panic::set_hook(Box::new(move |info| {
+        let message = format!("O launcher encontrou uma falha inesperada: {info}");
+        append_log(&log_path, &message);
+        #[cfg(windows)]
+        let _ = rfd::MessageDialog::new()
+            .set_title("VKxd Launcher — erro")
+            .set_description(format!(
+                "{message}\n\nUm registro foi salvo em launcher.log."
+            ))
+            .set_level(rfd::MessageLevel::Error)
+            .show();
+    }));
+}
+
+fn log_startup_error(error: &str) {
+    append_log(
+        &data_file().with_file_name("launcher.log"),
+        &format!("Falha ao abrir a interface: {error}"),
+    );
+}
+
+fn append_log(path: &Path, message: &str) {
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(file, "{} {message}", now_stamp());
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -56,6 +105,16 @@ struct GraphicsProfile {
     hud: bool,
     async_option: bool,
     state_cache: bool,
+    #[serde(default = "default_architecture")]
+    architecture: String,
+    #[serde(default)]
+    asset_url: Option<String>,
+    #[serde(default)]
+    asset_name: Option<String>,
+    #[serde(default)]
+    asset_sha256: Option<String>,
+    #[serde(default)]
+    vkd3d_config: String,
 }
 
 impl Default for GraphicsProfile {
@@ -66,8 +125,17 @@ impl Default for GraphicsProfile {
             hud: false,
             async_option: false,
             state_cache: true,
+            architecture: default_architecture(),
+            asset_url: None,
+            asset_name: None,
+            asset_sha256: None,
+            vkd3d_config: String::new(),
         }
     }
+}
+
+fn default_architecture() -> String {
+    "x64".into()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -93,6 +161,9 @@ struct Release {
     tag: String,
     url: String,
     prerelease: bool,
+    asset_name: Option<String>,
+    asset_url: Option<String>,
+    asset_sha256: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -105,6 +176,7 @@ struct Repository {
 enum WorkerMessage {
     Hardware(Result<HardwareInfo, String>),
     Releases(String, Result<Vec<Release>, String>),
+    Installer(Result<String, String>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,6 +199,7 @@ struct LauncherApp {
     selected_release: Option<String>,
     release_repo: Option<String>,
     release_pending: bool,
+    installer_pending: bool,
     tx: Sender<WorkerMessage>,
     rx: Receiver<WorkerMessage>,
     status: String,
@@ -167,6 +240,7 @@ impl LauncherApp {
             selected_release: None,
             release_repo: None,
             release_pending: false,
+            installer_pending: false,
             tx,
             rx,
             status: "Pronto — seus jogos permanecem neste computador".into(),
@@ -184,7 +258,7 @@ impl LauncherApp {
             let bytes = serde_json::to_vec_pretty(&self.store).map_err(|e| e.to_string())?;
             let temp = self.store_path.with_extension("json.tmp");
             fs::write(&temp, bytes).map_err(|e| e.to_string())?;
-            fs::rename(&temp, &self.store_path).map_err(|e| e.to_string())?;
+            installer::replace_file(&temp, &self.store_path).map_err(|e| e.to_string())?;
             Ok(())
         })();
         match result {
@@ -261,6 +335,15 @@ impl LauncherApp {
                         }
                     }
                 }
+                WorkerMessage::Installer(result) => {
+                    self.installer_pending = false;
+                    match result {
+                        Ok(message) => self.set_status(message, false),
+                        Err(error) => {
+                            self.set_status(format!("Operação de DLL não concluída: {error}"), true)
+                        }
+                    }
+                }
             }
         }
     }
@@ -319,16 +402,45 @@ impl LauncherApp {
         }
         let executable = game.path.clone();
         let title = game.title.clone();
+        let profile = game.profile.clone();
         let Some(working_dir) = executable.parent().map(Path::to_path_buf) else {
             self.set_status("Não foi possível obter a pasta de trabalho do jogo.", true);
             return;
         };
-        match Command::new(&executable).current_dir(working_dir).spawn() {
+        let mut command = Command::new(&executable);
+        command.current_dir(working_dir);
+        if profile.layer.starts_with("DXVK") {
+            if profile.hud {
+                command.env("DXVK_HUD", "fps,frametimes,devinfo");
+            } else {
+                command.env_remove("DXVK_HUD");
+            }
+            if profile.async_option && profile.layer.to_ascii_lowercase().contains("fork") {
+                command.env("DXVK_ASYNC", "1");
+            } else {
+                command.env_remove("DXVK_ASYNC");
+            }
+            if profile.state_cache {
+                command.env_remove("DXVK_STATE_CACHE");
+            } else {
+                command.env("DXVK_STATE_CACHE", "0");
+            }
+            command.env_remove("VKD3D_CONFIG");
+        } else {
+            command.env_remove("DXVK_HUD").env_remove("DXVK_ASYNC");
+            command.env_remove("DXVK_STATE_CACHE");
+            if profile.vkd3d_config.trim().is_empty() {
+                command.env_remove("VKD3D_CONFIG");
+            } else {
+                command.env("VKD3D_CONFIG", profile.vkd3d_config.trim());
+            }
+        }
+        match command.spawn() {
             Ok(_child) => {
                 self.store.games[index].last_played = Some(now_stamp());
                 self.save_store();
                 self.set_status(
-                    format!("Executável iniciado: {title}. Perfis DXVK/VKD3D não são aplicados."),
+                    format!("Executável iniciado: {title}. Variáveis do perfil foram aplicadas ao processo; a camada precisa estar instalada e ser compatível."),
                     false,
                 );
             }
@@ -342,6 +454,14 @@ impl LauncherApp {
         let Some(index) = self.selected_game_index() else {
             return;
         };
+        let (manifest_path, _) = self.integration_paths(&self.store.games[index].id);
+        if installer::manifest_exists(&manifest_path) {
+            self.set_status(
+                "Restaure primeiro as DLLs deste jogo; não vou remover a entrada enquanto houver um backup pendente.",
+                true,
+            );
+            return;
+        }
         let title = self.store.games.remove(index).title;
         self.selected_game = None;
         self.save_store();
@@ -349,6 +469,117 @@ impl LauncherApp {
             format!("{title} removido da biblioteca. O arquivo original não foi apagado."),
             false,
         );
+    }
+
+    fn integration_paths(&self, game_id: &str) -> (PathBuf, PathBuf) {
+        let safe_id: String = game_id
+            .chars()
+            .filter(|character| character.is_ascii_alphanumeric() || *character == '-')
+            .collect();
+        let root = self.store_path.parent().unwrap_or_else(|| Path::new("."));
+        let profile_directory = root.join("integrations").join(safe_id);
+        (
+            profile_directory.join("install.json"),
+            profile_directory.join("backups"),
+        )
+    }
+
+    fn apply_selected_release(&mut self) {
+        if self.installer_pending {
+            self.set_status("Aguarde a operação de DLL em andamento.", true);
+            return;
+        }
+        let Some(index) = self.selected_game_index() else {
+            self.set_status("Selecione um jogo primeiro.", true);
+            return;
+        };
+        let game = self.store.games[index].clone();
+        let profile = game.profile;
+        let (Some(asset_url), Some(asset_name)) =
+            (profile.asset_url.clone(), profile.asset_name.clone())
+        else {
+            self.set_status(
+                "Consulte uma release com pacote compatível e use-a no perfil antes de instalar.",
+                true,
+            );
+            return;
+        };
+        if !game.path.is_file() {
+            self.set_status("O executável deste jogo não foi encontrado.", true);
+            return;
+        }
+        let layer = if profile.layer.starts_with("VKD3D") {
+            installer::Layer::Vkd3d
+        } else {
+            installer::Layer::Dxvk
+        };
+        let prompt = format!(
+            "Aplicar o pacote {asset_name} ({}) na pasta do jogo?\n\n{}\n\nIsso grava DLLs no diretório do jogo, pode sobrescrever DLLs homônimas após criar backup e pode acionar o anti-cheat. Use apenas com jogos compatíveis e feche o jogo antes de continuar.",
+            profile.architecture,
+            game.path.parent().unwrap_or(&game.path).display()
+        );
+        let approved = rfd::MessageDialog::new()
+            .set_title("VKxd Launcher — confirmar aplicação de DLLs")
+            .set_description(prompt)
+            .set_level(rfd::MessageLevel::Warning)
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .show()
+            == rfd::MessageDialogResult::Yes;
+        if !approved {
+            return;
+        }
+
+        let (manifest_path, backup_directory) = self.integration_paths(&game.id);
+        let sender = self.tx.clone();
+        self.installer_pending = true;
+        self.set_status("Baixando e validando o pacote; nenhum arquivo do jogo será alterado até a extração passar nas verificações…", false);
+        thread::spawn(move || {
+            let result = installer::apply_release(
+                &asset_url,
+                &asset_name,
+                profile.asset_sha256.as_deref(),
+                &profile.architecture,
+                layer,
+                &game.path,
+                &manifest_path,
+                &backup_directory,
+            )
+            .map(|report| report.message);
+            let _ = sender.send(WorkerMessage::Installer(result));
+        });
+    }
+
+    fn restore_selected_game(&mut self) {
+        if self.installer_pending {
+            self.set_status("Aguarde a operação de DLL em andamento.", true);
+            return;
+        }
+        let Some(index) = self.selected_game_index() else {
+            return;
+        };
+        let game = self.store.games[index].clone();
+        let (manifest_path, _) = self.integration_paths(&game.id);
+        if !installer::manifest_exists(&manifest_path) {
+            self.set_status("Não há backup local registrado para este jogo.", false);
+            return;
+        }
+        let approved = rfd::MessageDialog::new()
+            .set_title("VKxd Launcher — confirmar restauração")
+            .set_description(format!("Restaurar as DLLs originais para {}? Arquivos alterados depois da instalação serão preservados e reportados como conflito.", game.title))
+            .set_level(rfd::MessageLevel::Warning)
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .show() == rfd::MessageDialogResult::Yes;
+        if !approved {
+            return;
+        }
+        let sender = self.tx.clone();
+        self.installer_pending = true;
+        self.set_status("Restaurando arquivos originais do jogo…", false);
+        let game_directory = game.path.parent().unwrap_or(&game.path).to_path_buf();
+        thread::spawn(move || {
+            let result = installer::restore_originals(&manifest_path, &game_directory);
+            let _ = sender.send(WorkerMessage::Installer(result));
+        });
     }
 }
 
@@ -387,7 +618,7 @@ impl eframe::App for LauncherApp {
                 });
             });
         egui::TopBottomPanel::bottom("bottom").frame(egui::Frame::default().fill(Color32::from_rgb(9, 15, 27)).inner_margin(egui::Margin::symmetric(22, 9))).show(ctx, |ui| {
-            ui.label(RichText::new("Os perfis DXVK/VKD3D são preferências locais nesta versão; nenhuma DLL é baixada, instalada ou injetada.").size(10.0).color(MUTED));
+            ui.label(RichText::new("Aplicação de DLLs é explícita por jogo, com confirmação e backup; anti-cheat pode bloquear ou banir.").size(10.0).color(MUTED));
         });
         egui::SidePanel::left("navigation").resizable(false).exact_width(190.0).frame(egui::Frame::default().fill(Color32::from_rgb(11, 19, 32)).inner_margin(egui::Margin::same(12))).show(ctx, |ui| {
             ui.add_space(10.0);
@@ -414,7 +645,7 @@ impl eframe::App for LauncherApp {
                 Page::System => self.draw_system(ui),
                 Page::Catalog => self.draw_catalog(ui),
             });
-        if self.hardware_pending || self.release_pending {
+        if self.hardware_pending || self.release_pending || self.installer_pending {
             ctx.request_repaint_after(Duration::from_millis(150));
         }
     }
@@ -477,7 +708,14 @@ impl LauncherApp {
                 ui.separator();
                 ui.add_space(9.0);
                 ui.label(RichText::new("PERFIL GRÁFICO DESTE JOGO").size(10.0).strong().color(ACCENT));
+                let game_id = self.store.games[index].id.clone();
+                let (manifest_path, _) = self.integration_paths(&game_id);
+                let has_backup = installer::manifest_exists(&manifest_path);
+                let selected_release = self.selected_release.as_ref().and_then(|tag| self.releases.iter().find(|release| &release.tag == tag)).cloned();
                 let mut changed = false;
+                let mut use_release = false;
+                let mut apply_clicked = false;
+                let mut restore_clicked = false;
                 let game = &mut self.store.games[index];
                 egui::ComboBox::from_label("Camada / projeto")
                     .selected_text(&game.profile.layer)
@@ -486,22 +724,60 @@ impl LauncherApp {
                             changed |= ui.selectable_value(&mut game.profile.layer, layer.into(), layer).changed();
                         }
                     });
+                egui::ComboBox::from_label("Arquitetura das DLLs")
+                    .selected_text(&game.profile.architecture)
+                    .show_ui(ui, |ui| {
+                        for architecture in ["x64", "x32"] {
+                            changed |= ui.selectable_value(&mut game.profile.architecture, architecture.into(), architecture).changed();
+                        }
+                    });
                 ui.horizontal(|ui| {
                     ui.label("Release/tag:");
-                    changed |= ui.text_edit_singleline(&mut game.profile.release).changed();
+                    let release_changed = ui.text_edit_singleline(&mut game.profile.release).changed();
+                    if release_changed {
+                        game.profile.asset_url = None;
+                        game.profile.asset_name = None;
+                        game.profile.asset_sha256 = None;
+                        changed = true;
+                    }
                 });
-                changed |= ui.checkbox(&mut game.profile.hud, "HUD DXVK (FPS e estatísticas, se a camada for aplicada)").changed();
-                changed |= ui.checkbox(&mut game.profile.async_option, "Opção Async experimental (depende do fork/jogo)").changed();
-                changed |= ui.checkbox(&mut game.profile.state_cache, "Preferir cache de estado, se suportado pela integração").changed();
-                ui.label(RichText::new("As escolhas são apenas salvas: esta versão não aplica as DLLs ao iniciar o jogo.").size(10.0).color(WARN));
+                if game.profile.layer.starts_with("VKD3D") {
+                    ui.horizontal(|ui| {
+                        ui.label("VKD3D_CONFIG:");
+                        changed |= ui.text_edit_singleline(&mut game.profile.vkd3d_config).changed();
+                    });
+                    ui.label(RichText::new("Opções aceitas variam por versão; deixe vazio para usar o padrão upstream.").size(10.0).color(MUTED));
+                } else {
+                    changed |= ui.checkbox(&mut game.profile.hud, "HUD DXVK: FPS, frametimes e dispositivo").changed();
+                    changed |= ui.checkbox(&mut game.profile.async_option, "DXVK_ASYNC=1 (somente fork que documenta suporte)").changed();
+                    changed |= ui.checkbox(&mut game.profile.state_cache, "Manter cache de estado DXVK").changed();
+                }
+                if let Some(asset) = &game.profile.asset_name {
+                    ui.label(RichText::new(format!("Pacote selecionado: {asset} · {}", if game.profile.asset_sha256.is_some() { "hash publicado" } else { "sem hash publicado" })).size(10.0).color(ACCENT));
+                } else {
+                    ui.label(RichText::new("Nenhum pacote instalável selecionado.").size(10.0).color(WARN));
+                }
+                if let Some(release) = &selected_release {
+                    if ui.small_button(format!("Usar release: {}", release.tag)).clicked() { use_release = true; }
+                }
+                ui.horizontal(|ui| {
+                    apply_clicked = ui.add_enabled(game.profile.asset_url.is_some() && !self.installer_pending, egui::Button::new("Aplicar pacote no jogo…")).clicked();
+                    restore_clicked = ui.add_enabled(has_backup && !self.installer_pending, egui::Button::new("Restaurar backup…")).clicked();
+                });
+                ui.label(RichText::new("A aplicação grava DLLs no diretório do jogo. Use apenas se o jogo e o driver suportarem a camada; anti-cheat pode bloquear ou banir.").size(10.0).color(WARN));
                 if changed { self.save_store(); }
-                let selected_tag = self.selected_release.clone();
-                if let Some(tag) = selected_tag {
-                    if ui.small_button(format!("Usar release selecionada: {tag}")).clicked() {
-                        self.store.games[index].profile.release = tag;
+                if use_release {
+                    if let Some(release) = selected_release {
+                        let profile = &mut self.store.games[index].profile;
+                        profile.release = release.tag;
+                        profile.asset_url = release.asset_url;
+                        profile.asset_name = release.asset_name;
+                        profile.asset_sha256 = release.asset_sha256;
                         self.save_store();
                     }
                 }
+                if apply_clicked { self.apply_selected_release(); }
+                if restore_clicked { self.restore_selected_game(); }
             });
         });
     }
@@ -638,6 +914,7 @@ impl LauncherApp {
                         let label = format!("{}{}", release.tag, if release.prerelease { "  · prerelease" } else { "" });
                         let selected = self.selected_release.as_deref() == Some(release.tag.as_str());
                         if ui.selectable_label(selected, label).clicked() { self.selected_release = Some(release.tag.clone()); }
+                        ui.label(RichText::new(release.asset_name.as_deref().map(|name| format!("Pacote: {name}{}", if release.asset_sha256.is_some() { " · SHA-256 publicado" } else { " · sem hash publicado" })).unwrap_or_else(|| "Sem asset instalável reconhecido; release apenas informativa.".into())).size(9.0).color(if release.asset_url.is_some() { MUTED } else { WARN }));
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(&release.url).size(9.0).color(MUTED));
                             if ui.small_button("Abrir página").clicked() { let _ = open::that(&release.url); }
@@ -645,9 +922,10 @@ impl LauncherApp {
                     }
                 });
                 if let Some(tag) = &self.selected_release {
-                    ui.label(RichText::new(format!("Release selecionada: {tag}. Na biblioteca, escolha “Usar release selecionada” para gravá-la no perfil do jogo.")).size(10.0).color(ACCENT));
+                    let has_asset = self.releases.iter().find(|release| &release.tag == tag).is_some_and(|release| release.asset_url.is_some());
+                    ui.label(RichText::new(format!("Release selecionada: {tag}. {}", if has_asset { "Na biblioteca, escolha “Usar release” e confirme a aplicação por jogo." } else { "Esta release não contém um pacote reconhecido para instalar." })).size(10.0).color(ACCENT));
                 }
-                ui.label(RichText::new("Selecionar uma tag não instala nem aplica o conteúdo da release.").size(10.0).color(WARN));
+                ui.label(RichText::new("A seleção não baixa nada. O download e a aplicação só começam após confirmação na biblioteca.").size(10.0).color(WARN));
             });
         });
     }
@@ -993,13 +1271,51 @@ fn fetch_releases(repo: &Repository) -> Result<Vec<Release>, String> {
                 .get("upcoming_release")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
+        let asset = item
+            .get("assets")
+            .and_then(|assets| assets.get("links"))
+            .and_then(serde_json::Value::as_array)
+            .or_else(|| item.get("assets").and_then(serde_json::Value::as_array))
+            .and_then(|assets| assets.iter().find_map(parse_release_asset));
         releases.push(Release {
             tag: tag.to_string(),
             url: url.to_string(),
             prerelease,
+            asset_name: asset.as_ref().map(|asset| asset.0.clone()),
+            asset_url: asset.as_ref().map(|asset| asset.1.clone()),
+            asset_sha256: asset.and_then(|asset| asset.2),
         });
     }
     Ok(releases)
+}
+
+fn parse_release_asset(asset: &serde_json::Value) -> Option<(String, String, Option<String>)> {
+    let name = asset.get("name")?.as_str()?.to_string();
+    let lower = name.to_ascii_lowercase();
+    if ![".zip", ".tar.gz", ".tgz", ".tar.zst", ".tzst"]
+        .iter()
+        .any(|suffix| lower.ends_with(suffix))
+    {
+        return None;
+    }
+    let url = asset
+        .get("browser_download_url")
+        .and_then(serde_json::Value::as_str)
+        .or_else(|| {
+            asset
+                .get("direct_asset_url")
+                .and_then(serde_json::Value::as_str)
+        })
+        .or_else(|| asset.get("url").and_then(serde_json::Value::as_str))?;
+    if installer::validate_asset_url(url).is_err() {
+        return None;
+    }
+    let sha256 = asset
+        .get("digest")
+        .and_then(serde_json::Value::as_str)
+        .or_else(|| asset.get("sha256").and_then(serde_json::Value::as_str))
+        .map(str::to_string);
+    Some((name, url.to_string(), sha256))
 }
 
 #[cfg(test)]
@@ -1029,6 +1345,35 @@ mod tests {
         assert!(parse_repository("http://github.com/owner/repo").is_err());
         assert!(parse_repository("https://example.org/owner/repo").is_err());
         assert!(parse_repository("https://user:pass@github.com/owner/repo").is_err());
+    }
+
+    #[test]
+    fn parses_only_https_release_archives_from_approved_hosts() {
+        let github = serde_json::json!({
+            "name": "dxvk-3.2.tar.gz",
+            "browser_download_url": "https://github.com/owner/repo/releases/download/v3.2/dxvk-3.2.tar.gz",
+            "digest": "sha256:abc123"
+        });
+        let asset = parse_release_asset(&github).unwrap();
+        assert_eq!(asset.0, "dxvk-3.2.tar.gz");
+        assert_eq!(asset.2.as_deref(), Some("sha256:abc123"));
+
+        let gitlab = serde_json::json!({
+            "name": "gplasync.zip",
+            "direct_asset_url": "https://gitlab.com/group/repo/-/releases/v3/downloads/gplasync.zip"
+        });
+        assert!(parse_release_asset(&gitlab).is_some());
+
+        let unsafe_asset = serde_json::json!({
+            "name": "package.zip",
+            "browser_download_url": "https://example.org/package.zip"
+        });
+        assert!(parse_release_asset(&unsafe_asset).is_none());
+        let source_archive = serde_json::json!({
+            "name": "source.tar.xz",
+            "browser_download_url": "https://github.com/owner/repo/source.tar.xz"
+        });
+        assert!(parse_release_asset(&source_archive).is_none());
     }
 
     #[test]

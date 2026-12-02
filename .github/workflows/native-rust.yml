@@ -34,6 +34,10 @@ jobs:
       - name: Build Windows x64 application
         run: cargo build --manifest-path NativeRust/Cargo.toml --locked --release
 
+      - name: Smoke test native window startup and responsiveness
+        shell: pwsh
+        run: ./NativeRust/scripts/windows-smoke.ps1 ./NativeRust/target/release/vkxd-launcher.exe
+
       - name: Upload native executable
         uses: actions/upload-artifact@v4
         with:
