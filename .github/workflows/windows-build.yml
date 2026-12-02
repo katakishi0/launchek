@@ -41,8 +41,12 @@ jobs:
         run: |
           $exe = Join-Path $env:GITHUB_WORKSPACE 'release\win-unpacked\VKxd Launcher.exe'
           if (-not (Test-Path $exe)) { throw "Packaged executable not found: $exe" }
-          & $exe --smoke
-          if ($LASTEXITCODE -ne 0) { throw "Packaged renderer smoke failed with exit code $LASTEXITCODE" }
+          $LASTEXITCODE = 0
+          $output = & $exe --smoke 2>&1 | Out-String
+          $output | Write-Host
+          if ($output -match 'SMOKE_FAILED') { throw "Packaged renderer reported a smoke failure: $output" }
+          if ($output -notmatch 'SMOKE_OK ') { throw "Packaged renderer did not report a successful smoke: $output" }
+          if ($null -ne $LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "Packaged renderer smoke exited with code $LASTEXITCODE" }
 
       - name: Package Windows installer
         run: pnpm exec electron-builder --win nsis --x64 --publish never
