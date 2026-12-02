@@ -16,7 +16,7 @@ O `.exe` fica em `NativeRust/target/release/vkxd-launcher.exe`. O workflow `.git
 
 ## Diagnóstico de inicialização
 
-Falhas de inicialização e panics são registradas em `launcher.log` na pasta de dados local do aplicativo (normalmente `%LOCALAPPDATA%\VKxd\LauncherRust\launcher.log`); no Windows, o app também tenta exibir um diálogo de erro.
+Falhas de inicialização e panics são registradas em `launcher.log` dentro do diretório de dados local retornado por `ProjectDirs` (sob `%LOCALAPPDATA%\VKxd\LauncherRust`). No Windows, o app também tenta exibir um diálogo de erro. O smoke test procura o log recursivamente dentro dessa pasta para não depender de um subdiretório presumido.
 
 ## O que o launcher faz
 
@@ -40,4 +40,4 @@ DXVK e VKD3D-Proton são projetos voltados principalmente a Wine/Proton; o uso n
 
 ## Validação de janela
 
-A execução Actions `46991142390` passou formatação, 19 testes e build Windows. O smoke test antigo, porém, aceitou qualquer janela com título começando por `VKxd Launcher`; o log mostra que ele encontrou **`VKxd Launcher — falha ao abrir`**, que é o diálogo de erro exibido quando `run_app()` falha, e não a janela principal. Portanto, essa execução **não valida uma janela funcional**, apesar do status verde do workflow. O smoke foi corrigido para exigir o título exato da janela principal e, em caso de falha, imprimir o log de inicialização. A nova validação Windows está pendente. Consulte também as [notas técnicas dos pacotes e fontes upstream](INTEGRATION_NOTES.md).
+A execução Actions `46991142390` passou formatação, 19 testes e build Windows, mas o smoke antigo aceitou qualquer janela com título começando por `VKxd Launcher`; encontrou **`VKxd Launcher — falha ao abrir`**, que é o diálogo de erro mostrado quando `run_app()` falha. Portanto, esse status verde não validou a janela principal. O smoke foi corrigido para exigir `VKxd Launcher — Rust nativo` e a execução `46992190929` agora falhou corretamente diante do diálogo de erro. Essa execução ainda não encontrou o arquivo de log usando o caminho presumido; o script subsequente foi ajustado para procurar `launcher.log` recursivamente sob a pasta de dados local. O motivo interno do erro de inicialização continua desconhecido e a nova validação está pendente. **Não trate nem distribua o executável Rust como funcional até que esse smoke estrito passe.** Consulte também as [notas técnicas dos pacotes e fontes upstream](INTEGRATION_NOTES.md).

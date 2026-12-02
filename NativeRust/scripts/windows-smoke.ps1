@@ -3,14 +3,20 @@ $exe = (Resolve-Path $args[0]).Path
 if (-not (Test-Path $exe -PathType Leaf)) { throw "Launcher executable not found: $exe" }
 
 $expectedTitle = 'VKxd Launcher — Rust nativo'
-$startupLog = Join-Path $env:LOCALAPPDATA 'VKxd\LauncherRust\launcher.log'
+$startupLogRoot = Join-Path $env:LOCALAPPDATA 'VKxd\LauncherRust'
 
 function Write-StartupDiagnostics {
-    if (Test-Path -LiteralPath $startupLog) {
-        Write-Host "--- Launcher startup log: $startupLog ---"
-        Get-Content -LiteralPath $startupLog -Tail 100 | Write-Host
+    $logs = @()
+    if (Test-Path -LiteralPath $startupLogRoot) {
+        $logs = @(Get-ChildItem -LiteralPath $startupLogRoot -Filter 'launcher.log' -File -Recurse -ErrorAction SilentlyContinue)
+    }
+    if ($logs.Count -gt 0) {
+        foreach ($log in $logs) {
+            Write-Host "--- Launcher startup log: $($log.FullName) ---"
+            Get-Content -LiteralPath $log.FullName -Tail 100 | Write-Host
+        }
     } else {
-        Write-Host "Launcher startup log not found at $startupLog."
+        Write-Host "Launcher startup log not found under $startupLogRoot."
     }
 }
 
