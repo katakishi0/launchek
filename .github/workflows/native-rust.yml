@@ -1,0 +1,43 @@
+name: Build VKxd Launcher Rust Native for Windows
+
+on:
+  push:
+    branches: [native-rust]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-rust-native:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: NativeRust -> target
+
+      - name: Format check
+        run: cargo fmt --manifest-path NativeRust/Cargo.toml --check
+
+      - name: Run unit tests
+        run: cargo test --manifest-path NativeRust/Cargo.toml --locked
+
+      - name: Build Windows x64 application
+        run: cargo build --manifest-path NativeRust/Cargo.toml --locked --release
+
+      - name: Upload native executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: VKxd-Launcher-Rust-Native-Windows-x64-${{ github.sha }}
+          path: NativeRust/target/release/vkxd-launcher.exe
+          if-no-files-found: error
+          retention-days: 30

@@ -1,54 +1,16 @@
-# VKxd Launcher
+# VKxd Launcher — branch Rust nativo
 
-Launcher desktop para Windows, em português, com biblioteca de executáveis adicionados pelo usuário, perfis separados por jogo e catálogo de releases de DXVK, VKD3D-Proton e forks comunitários.
+Esta branch, `native-rust`, contém uma variante desktop **feita em Rust**, com interface nativa egui/eframe. Não usa aplicação web, HTML/JavaScript, Electron, Chromium ou WebView. A branch `main` continua com a versão Electron; a branch `native-windows` contém uma alternativa WPF/C#.
 
-## Rodar em desenvolvimento
+O código Rust fica em [`NativeRust/`](NativeRust/README.md). No Windows com Rust stable:
 
-Requer Node.js 22 e pnpm 11.25.0.
-
-```bash
-pnpm install --frozen-lockfile
-pnpm dev
+```powershell
+cargo fmt --manifest-path NativeRust/Cargo.toml --check
+cargo build --manifest-path NativeRust/Cargo.toml --locked --release
 ```
 
-A prévia web fica disponível pelo Preview do projeto. No navegador, os modelos exatos de CPU/GPU e a VRAM não são expostos com confiabilidade; a página mostra essa limitação em vez de inventar uma detecção.
+O executável será gerado em `NativeRust/target/release/vkxd-launcher.exe`. O workflow [Build VKxd Launcher Rust Native for Windows](.github/workflows/native-rust.yml) compila a aplicação no runner Windows em cada push para `native-rust` e disponibiliza o executável x64 como artifact do Actions por 30 dias.
 
-Para testar o wrapper Electron durante o desenvolvimento, mantenha `pnpm dev` rodando e execute em outro terminal:
+A variante inclui biblioteca local vazia, cadastro de jogos `.exe`, abertura do executável selecionado, persistência local, perfis gráficos por jogo, inventário CPU/RAM/GPU e consulta de releases públicas do GitHub/GitLab. Consulte [as notas de implementação e limitações](NativeRust/README.md).
 
-```bash
-pnpm desktop:dev
-```
-
-## Gerar o instalador Windows
-
-Em um Windows compatível, execute:
-
-```bash
-pnpm desktop:build:win
-```
-
-O instalador NSIS x64 aparecerá em `release/`. O workflow [Build VKxd Launcher for Windows](.github/workflows/windows-build.yml) faz esse build ao enviar commits para `main` ou quando acionado manualmente. O instalador é publicado como artefato da execução do GitHub Actions por 30 dias; o workflow não cria uma GitHub Release nem assina o instalador.
-
-## O que funciona
-
-No app Windows, o seletor nativo adiciona o caminho do executável à biblioteca local; o botão de abrir inicia esse executável sem argumentos. As entradas, favoritos, histórico e perfis são mantidos no dispositivo. A tela de hardware usa `systeminformation` para ler o nome da CPU, RAM e controladores gráficos. Quando identifica uma GPU dedicada, a interface omite os gráficos integrados da lista principal. O tamanho de VRAM é exibido apenas quando o driver o informa; memória compartilhada não é tratada como VRAM dedicada. O nome do codinome é inferido somente quando há uma correspondência explícita na tabela do app.
-
-O catálogo inclui releases oficiais listadas no projeto, dois exemplos de forks enviados pelo usuário e permite cadastrar URLs públicas HTTPS de GitHub/GitLab. O app consulta metadados públicos de releases e torna suas tags selecionáveis nos perfis por jogo. A consulta pode falhar por limites de API, ausência de releases ou indisponibilidade da rede.
-
-## Limites e segurança
-
-As recomendações são heurísticas informativas, não testes de compatibilidade. A detecção do inventário não confirma Vulkan, versão do ICD, recursos requeridos pelo jogo, desempenho ou estabilidade.
-
-Selecionar DXVK/VKD3D, uma release, o HUD ou cache salva preferências no perfil; esta versão **não baixa nem instala DLLs, não injeta camadas e não altera a pasta do jogo**. O botão de abrir inicia o executável escolhido sem aplicar esses perfis. Isso evita uma modificação silenciosa que pode impedir o jogo de abrir ou conflitar com anti-cheat. Forks são projetos de terceiros; confira origem, licença e riscos antes de usar.
-
-O processo renderer do Electron mantém `nodeIntegration` desligado, isolamento de contexto e sandbox habilitados. O preload expõe somente funções necessárias para inventário, biblioteca local, abertura do executável, releases públicas e controles da janela.
-
-## Fontes técnicas
-
-- [DXVK — releases](https://github.com/doitsujin/dxvk/releases)
-- [VKD3D-Proton — releases](https://github.com/HansKristian-Work/vkd3d-proton/releases)
-- [DXVK GPLAsync — Ph42oN](https://gitlab.com/Ph42oN/dxvk-gplasync)
-- [DXVK async — Sporif](https://github.com/Sporif/dxvk-async/releases)
-- [systeminformation — campos de CPU, RAM, GPU e VRAM](https://github.com/sebhildebrandt/systeminformation)
-- [Electron — recomendações de segurança](https://www.electronjs.org/docs/latest/tutorial/security)
-- [electron-builder — Windows](https://www.electron.build/win)
+Os perfis DXVK/VKD3D são preferências guardadas localmente; esta versão não baixa nem instala DLLs, não injeta camadas e não altera o jogo. As recomendações são heurísticas; o app não testa compatibilidade Vulkan ou desempenho.
