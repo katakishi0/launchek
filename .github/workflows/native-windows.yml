@@ -1,0 +1,32 @@
+name: Build VKxd Launcher Native for Windows
+
+on:
+  push:
+    branches: [native-windows]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish-native:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish native Windows application
+        run: dotnet publish Native/VKxd.Launcher/VKxd.Launcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+
+      - name: Upload native executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: VKxd-Launcher-Native-Windows-x64-${{ github.sha }}
+          path: Native/VKxd.Launcher/bin/Release/net10.0-windows/win-x64/publish/VKxd.Launcher.exe
+          if-no-files-found: error
+          retention-days: 30
