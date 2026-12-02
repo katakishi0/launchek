@@ -20,8 +20,18 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Run installer and profile unit tests
+        run: dotnet test Native/VKxd.Launcher.Tests/VKxd.Launcher.Tests.csproj -c Release
+
+      - name: Build native launcher
+        run: dotnet build Native/VKxd.Launcher/VKxd.Launcher.csproj -c Release -r win-x64
+
       - name: Publish native Windows application
         run: dotnet publish Native/VKxd.Launcher/VKxd.Launcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+
+      - name: Smoke test published WPF application
+        shell: pwsh
+        run: .github/scripts/native-smoke-test.ps1 -ExecutablePath Native/VKxd.Launcher/bin/Release/net10.0-windows/win-x64/publish/VKxd.Launcher.exe
 
       - name: Upload native executable
         uses: actions/upload-artifact@v4

@@ -39,7 +39,7 @@ O catálogo inclui releases oficiais listadas no projeto, dois exemplos de forks
 
 As recomendações são heurísticas informativas, não testes de compatibilidade. A detecção do inventário não confirma Vulkan, versão do ICD, recursos requeridos pelo jogo, desempenho ou estabilidade.
 
-Selecionar DXVK/VKD3D, uma release, o HUD ou cache salva preferências no perfil; esta versão **não baixa nem instala DLLs, não injeta camadas e não altera a pasta do jogo**. O botão de abrir inicia o executável escolhido sem aplicar esses perfis. Isso evita uma modificação silenciosa que pode impedir o jogo de abrir ou conflitar com anti-cheat. Forks são projetos de terceiros; confira origem, licença e riscos antes de usar.
+Selecionar DXVK/VKD3D, uma release, o HUD ou cache salva preferências no perfil; **esta variante Electron** não baixa nem instala DLLs, não injeta camadas e não altera a pasta do jogo. O botão de abrir inicia o executável escolhido sem aplicar esses perfis. A variante WPF da branch `native-windows` tem um fluxo separado e explícito de associação de assets, aplicação com backups e restauração; consulte [Native/README.md](Native/README.md) para suporte, limites e riscos. Forks são projetos de terceiros; confira origem, licença e regras de anti-cheat antes de usar.
 
 O processo renderer do Electron mantém `nodeIntegration` desligado, isolamento de contexto e sandbox habilitados. O preload expõe somente funções necessárias para inventário, biblioteca local, abertura do executável, releases públicas e controles da janela.
 
