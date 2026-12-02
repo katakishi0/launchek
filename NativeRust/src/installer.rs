@@ -889,7 +889,7 @@ mod tests {
         fs::write(&installed, b"launcher dll").unwrap();
         fs::write(&original_backup, b"original dll").unwrap();
         let manifest = InstallManifest {
-            target_directory: game.clone(),
+            target_directory: game.canonicalize().unwrap(),
             files: BTreeMap::from([(
                 "d3d11.dll".into(),
                 InstalledFile {
@@ -924,7 +924,7 @@ mod tests {
         fs::write(&installed, b"user modified").unwrap();
         let manifest_path = profile.join("install.json");
         let manifest = InstallManifest {
-            target_directory: game.clone(),
+            target_directory: game.canonicalize().unwrap(),
             files: BTreeMap::from([(
                 "d3d11.dll".into(),
                 InstalledFile {
@@ -964,7 +964,7 @@ mod tests {
             fs::write(&installed, current_contents).unwrap();
             fs::write(&original_backup, b"original dll").unwrap();
             let manifest = InstallManifest {
-                target_directory: game.clone(),
+                target_directory: game.canonicalize().unwrap(),
                 files: BTreeMap::from([(
                     "d3d11.dll".into(),
                     InstalledFile {
@@ -998,7 +998,7 @@ mod tests {
         fs::write(&installed, b"launcher dll").unwrap();
         fs::write(&original_backup, b"corrupted original").unwrap();
         let manifest = InstallManifest {
-            target_directory: game.clone(),
+            target_directory: game.canonicalize().unwrap(),
             files: BTreeMap::from([(
                 "d3d11.dll".into(),
                 InstalledFile {
