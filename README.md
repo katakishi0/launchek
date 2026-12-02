@@ -1,24 +1,54 @@
-# Nebula Launcher
+# VKxd Launcher
 
-Protótipo web interativo em português, com aparência de launcher desktop baseada na imagem de referência do usuário. A prévia organiza uma biblioteca demonstrativa e perfis gráficos por jogo. As preferências de demonstração ficam no `localStorage` do navegador.
+Launcher desktop para Windows, em português, com biblioteca de executáveis adicionados pelo usuário, perfis separados por jogo e catálogo de releases de DXVK, VKD3D-Proton e forks comunitários.
 
-## Limites importantes
+## Rodar em desenvolvimento
 
-Esta versão não é um executável Windows e não tem acesso para abrir jogos, instalar DLLs, trocar drivers, editar o Registro ou inspecionar o computador. Os jogos exibidos são apenas exemplos; adicionar um executável no protótipo guarda o nome mostrado, não o caminho local.
+Requer Node.js 22 e pnpm 11.25.0.
 
-DXVK implementa Direct3D 8–11 sobre Vulkan. VKD3D-Proton implementa Direct3D 12 sobre Vulkan. São camadas de tradução, não drivers gráficos. Mesa Dozen tenta fornecer Vulkan sobre Direct3D 12; isso pode permitir uso da GPU em sistemas compatíveis, mas o funcionamento no Celeron N5100 ainda não foi validado. O pacote Mesa Windows 26.3.1 verificado no trabalho anterior declara Vulkan 1.1.363.
+```bash
+pnpm install --frozen-lockfile
+pnpm dev
+```
 
-O README oficial do VKD3D-Proton informa requisitos de Vulkan 1.3 e descreve seu uso principal como suporte de Direct3D 12 no Proton. O próprio projeto diz que uso nativo no Windows é sobretudo para testes/desenvolvimento e não é estressado para executar aplicações reais. Portanto, VKD3D-Proton 3.1 não deve ser apresentado como uma solução comprovada para o Windows/N5100 ou para Mesa Dozen 1.1.363.
+A prévia web fica disponível pelo Preview do projeto. No navegador, os modelos exatos de CPU/GPU e a VRAM não são expostos com confiabilidade; a página mostra essa limitação em vez de inventar uma detecção.
 
-## Fontes oficiais
+Para testar o wrapper Electron durante o desenvolvimento, mantenha `pnpm dev` rodando e execute em outro terminal:
+
+```bash
+pnpm desktop:dev
+```
+
+## Gerar o instalador Windows
+
+Em um Windows compatível, execute:
+
+```bash
+pnpm desktop:build:win
+```
+
+O instalador NSIS x64 aparecerá em `release/`. O workflow [Build VKxd Launcher for Windows](.github/workflows/windows-build.yml) faz esse build ao enviar commits para `main` ou quando acionado manualmente. O instalador é publicado como artefato da execução do GitHub Actions por 30 dias; o workflow não cria uma GitHub Release nem assina o instalador.
+
+## O que funciona
+
+No app Windows, o seletor nativo adiciona o caminho do executável à biblioteca local; o botão de abrir inicia esse executável sem argumentos. As entradas, favoritos, histórico e perfis são mantidos no dispositivo. A tela de hardware usa `systeminformation` para ler o nome da CPU, RAM e controladores gráficos. Quando identifica uma GPU dedicada, a interface omite os gráficos integrados da lista principal. O tamanho de VRAM é exibido apenas quando o driver o informa; memória compartilhada não é tratada como VRAM dedicada. O nome do codinome é inferido somente quando há uma correspondência explícita na tabela do app.
+
+O catálogo inclui releases oficiais listadas no projeto, dois exemplos de forks enviados pelo usuário e permite cadastrar URLs públicas HTTPS de GitHub/GitLab. O app consulta metadados públicos de releases e torna suas tags selecionáveis nos perfis por jogo. A consulta pode falhar por limites de API, ausência de releases ou indisponibilidade da rede.
+
+## Limites e segurança
+
+As recomendações são heurísticas informativas, não testes de compatibilidade. A detecção do inventário não confirma Vulkan, versão do ICD, recursos requeridos pelo jogo, desempenho ou estabilidade.
+
+Selecionar DXVK/VKD3D, uma release, o HUD ou cache salva preferências no perfil; esta versão **não baixa nem instala DLLs, não injeta camadas e não altera a pasta do jogo**. O botão de abrir inicia o executável escolhido sem aplicar esses perfis. Isso evita uma modificação silenciosa que pode impedir o jogo de abrir ou conflitar com anti-cheat. Forks são projetos de terceiros; confira origem, licença e riscos antes de usar.
+
+O processo renderer do Electron mantém `nodeIntegration` desligado, isolamento de contexto e sandbox habilitados. O preload expõe somente funções necessárias para inventário, biblioteca local, abertura do executável, releases públicas e controles da janela.
+
+## Fontes técnicas
 
 - [DXVK — releases](https://github.com/doitsujin/dxvk/releases)
-- [DXVK — repositório e escopo D3D8–11](https://github.com/doitsujin/DXVK)
 - [VKD3D-Proton — releases](https://github.com/HansKristian-Work/vkd3d-proton/releases)
-- [VKD3D-Proton — README e requisitos](https://github.com/HansKristian-Work/vkd3d-proton/blob/master/README.md)
-
-Versões listadas na interface refletem as páginas oficiais consultadas em 2 de dezembro de 2026: DXVK 3.1.1 e VKD3D-Proton 3.1 aparecem como releases mais recentes nessas páginas, com algumas versões anteriores disponíveis para seleção demonstrativa.
-
-## Assets
-
-Os fundos da interface usam três imagens de resultados Unsplash, guardadas em `public/assets/`: `neon-city-wide.jpg`, `neon-street.jpg` e `neon-city-night.jpg`. A identidade Nebula e os nomes dos jogos de exemplo são originais do protótipo.
+- [DXVK GPLAsync — Ph42oN](https://gitlab.com/Ph42oN/dxvk-gplasync)
+- [DXVK async — Sporif](https://github.com/Sporif/dxvk-async/releases)
+- [systeminformation — campos de CPU, RAM, GPU e VRAM](https://github.com/sebhildebrandt/systeminformation)
+- [Electron — recomendações de segurança](https://www.electronjs.org/docs/latest/tutorial/security)
+- [electron-builder — Windows](https://www.electron.build/win)
