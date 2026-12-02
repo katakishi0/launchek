@@ -1,54 +1,74 @@
-# VKxd Launcher
+<div align="center">
+  <img src="public/favicon.svg" width="76" alt="VKxd Launcher mark" />
+  <h1>VKxd Launcher</h1>
+  <p>A native Windows game library with explicit, per-game graphics-layer management.</p>
+  <p>
+    <a href="https://github.com/katakishi0/launchek/actions/workflows/native-windows.yml">Download a Windows build</a>
+    · <a href="#getting-started">Getting started</a>
+    · <a href="Native/README.md">Technical guide</a>
+    · <a href="https://github.com/katakishi0/launchek/issues">Report an issue</a>
+  </p>
+  <p><a href="https://github.com/katakishi0/launchek/actions/workflows/native-windows.yml"><img src="https://github.com/katakishi0/launchek/actions/workflows/native-windows.yml/badge.svg?branch=native-windows" alt="Windows native build status" /></a></p>
+</div>
 
-Launcher desktop para Windows, em português, com biblioteca de executáveis adicionados pelo usuário, perfis separados por jogo e catálogo de releases de DXVK, VKD3D-Proton e forks comunitários.
+VKxd Launcher is the **native WPF / C# variant** on the `native-windows` branch. It is a Windows desktop application—not a web app—and does not use Electron, Chromium, or a WebView. The interface is in Brazilian Portuguese. The library starts empty: you choose which local `.exe` files to add.
 
-## Rodar em desenvolvimento
+> **Build availability:** The Windows workflow uploads a self-contained x64 executable as a GitHub Actions artifact and retains it for 30 days. This repository does not currently publish a permanent GitHub Release or installer, and the executable is not digitally signed.
 
-Requer Node.js 22 e pnpm 11.25.0.
+## Features
 
-```bash
-pnpm install --frozen-lockfile
-pnpm dev
+- **Local library:** add, launch, remove, search, and sort games; mark favorites; view recently launched games and each game's most recent launch time. Removing an entry does not delete the executable.
+- **Per-game profiles:** choose official DXVK, the supplied Ph42oN DXVK GPLAsync or Sporif DXVK async examples, or official VKD3D-Proton. DXVK-only HUD, cache, and experimental async controls are separated from VKD3D-Proton.
+- **Public release catalog:** query published GitHub and GitLab releases, review their tags and assets, and add public HTTPS repositories of your own. The app does not invent release versions.
+- **Explicit DLL operations:** applying a selected package requires confirmation. Downloads and extraction are bounded, DLL names and executable architecture are checked, existing files are backed up, and restoration preserves files that no longer match the launcher's recorded hashes.
+- **Local hardware overview:** read CPU vendor/model, total and available RAM, and Windows graphics-adapter names. Jasper Lake is inferred only for a model explicitly matching Intel N5100. Integrated graphics are omitted from the primary list when a discrete adapter is detected. This WMI inventory does not report VRAM, so the app does not estimate it.
+- **Heuristic guidance:** recommendations are informational starting points, not Vulkan, compatibility, stability, or performance tests.
+
+## Getting started
+
+1. Open the [Windows native workflow](https://github.com/katakishi0/launchek/actions/workflows/native-windows.yml) and select a successful run for `native-windows`.
+2. Download and extract the `VKxd-Launcher-Native-Windows-x64-<commit>` artifact.
+3. Run `VKxd.Launcher.exe`. The published executable is self-contained; no separate .NET runtime installation is required.
+4. Choose **Adicionar jogo** and select a game's executable. The library is intentionally empty until you add one.
+5. To use a graphics layer, choose a game, select a published release asset in **Catálogo**, associate that asset with the game, and explicitly apply or restore the DLLs as needed.
+
+Artifacts expire after 30 days. Use a current successful workflow run rather than an old artifact.
+
+## Build from source
+
+Use Windows and the .NET 10 SDK. From the repository root:
+
+```powershell
+dotnet test Native/VKxd.Launcher.Tests/VKxd.Launcher.Tests.csproj -c Release
+dotnet build Native/VKxd.Launcher/VKxd.Launcher.csproj -c Release -r win-x64
+dotnet publish Native/VKxd.Launcher/VKxd.Launcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 ```
 
-A prévia web fica disponível pelo Preview do projeto. No navegador, os modelos exatos de CPU/GPU e a VRAM não são expostos com confiabilidade; a página mostra essa limitação em vez de inventar uma detecção.
+The published executable is written to `Native/VKxd.Launcher/bin/Release/net10.0-windows/win-x64/publish/VKxd.Launcher.exe`. The [GitHub Actions workflow](.github/workflows/native-windows.yml) runs the installer/profile unit tests, builds and publishes the app, then checks that the published WPF window appears with the expected title and responds to a Windows message. That smoke test validates startup responsiveness—not every UI action or compatibility with a game, driver, or Vulkan.
 
-Para testar o wrapper Electron durante o desenvolvimento, mantenha `pnpm dev` rodando e execute em outro terminal:
+## Safety and limitations
 
-```bash
-pnpm desktop:dev
-```
+Selecting a layer or release does not change a game. The launcher applies only its allowlisted DLLs after a separate confirmation; restoration is also explicit. It does not install or replace graphics drivers, inject code into a running process, verify a Vulkan ICD, or guarantee that DXVK/VKD3D-Proton works with a Windows game. VKD3D-Proton is primarily developed for Proton/Wine; behavior on Windows depends on the game and driver.
 
-## Gerar o instalador Windows
+Third-party forks and their release assets are not reviewed or endorsed by VKxd Launcher. Replacing game DLLs can break files, violate a game's terms, trigger anti-cheat, or lead to a suspension or ban. Do not apply layers to protected games unless their publisher explicitly permits it. Read the [technical guide](Native/README.md) for archive handling, backup behavior, storage paths, and other safeguards.
 
-Em um Windows compatível, execute:
+## Troubleshooting
 
-```bash
-pnpm desktop:build:win
-```
+- **The window does not appear:** use a fresh artifact from a successful `native-windows` workflow run. Startup failures and unhandled WPF exceptions are written to `%LOCALAPPDATA%\VKxd\Launcher\logs\launcher.log` when logging is available. The executable is unsigned, so review any Windows security prompt before running it.
+- **No releases or assets are listed:** confirm that the repository is public and has published releases. GitHub/GitLab rate limits, network access, or a repository without release assets may prevent results.
+- **A restore reports a conflict:** the launcher deliberately avoids overwriting a game DLL that changed after VKxd installed it. Resolve that file manually; do not delete the backup or install-state records until you have confirmed which copy to keep.
+- **Hardware values are missing:** WMI exposes different fields depending on Windows and the display driver. This build reports VRAM as unavailable rather than deriving it from shared memory or an unreliable estimate.
 
-O instalador NSIS x64 aparecerá em `release/`. O workflow [Build VKxd Launcher for Windows](.github/workflows/windows-build.yml) faz esse build ao enviar commits para `main` ou quando acionado manualmente. O instalador é publicado como artefato da execução do GitHub Actions por 30 dias; o workflow não cria uma GitHub Release nem assina o instalador.
+## Technical sources
 
-## O que funciona
-
-No app Windows, o seletor nativo adiciona o caminho do executável à biblioteca local; o botão de abrir inicia esse executável sem argumentos. As entradas, favoritos, histórico e perfis são mantidos no dispositivo. A tela de hardware usa `systeminformation` para ler o nome da CPU, RAM e controladores gráficos. Quando identifica uma GPU dedicada, a interface omite os gráficos integrados da lista principal. O tamanho de VRAM é exibido apenas quando o driver o informa; memória compartilhada não é tratada como VRAM dedicada. O nome do codinome é inferido somente quando há uma correspondência explícita na tabela do app.
-
-O catálogo inclui releases oficiais listadas no projeto, dois exemplos de forks enviados pelo usuário e permite cadastrar URLs públicas HTTPS de GitHub/GitLab. O app consulta metadados públicos de releases e torna suas tags selecionáveis nos perfis por jogo. A consulta pode falhar por limites de API, ausência de releases ou indisponibilidade da rede.
-
-## Limites e segurança
-
-As recomendações são heurísticas informativas, não testes de compatibilidade. A detecção do inventário não confirma Vulkan, versão do ICD, recursos requeridos pelo jogo, desempenho ou estabilidade.
-
-Selecionar DXVK/VKD3D, uma release, o HUD ou cache salva preferências no perfil; **esta variante Electron** não baixa nem instala DLLs, não injeta camadas e não altera a pasta do jogo. O botão de abrir inicia o executável escolhido sem aplicar esses perfis. A variante WPF da branch `native-windows` tem um fluxo separado e explícito de associação de assets, aplicação com backups e restauração; consulte [Native/README.md](Native/README.md) para suporte, limites e riscos. Forks são projetos de terceiros; confira origem, licença e regras de anti-cheat antes de usar.
-
-O processo renderer do Electron mantém `nodeIntegration` desligado, isolamento de contexto e sandbox habilitados. O preload expõe somente funções necessárias para inventário, biblioteca local, abertura do executável, releases públicas e controles da janela.
-
-## Fontes técnicas
-
-- [DXVK — releases](https://github.com/doitsujin/dxvk/releases)
-- [VKD3D-Proton — releases](https://github.com/HansKristian-Work/vkd3d-proton/releases)
+- [DXVK releases](https://github.com/doitsujin/dxvk/releases)
+- [VKD3D-Proton releases](https://github.com/HansKristian-Work/vkd3d-proton/releases)
 - [DXVK GPLAsync — Ph42oN](https://gitlab.com/Ph42oN/dxvk-gplasync)
 - [DXVK async — Sporif](https://github.com/Sporif/dxvk-async/releases)
-- [systeminformation — campos de CPU, RAM, GPU e VRAM](https://github.com/sebhildebrandt/systeminformation)
-- [Electron — recomendações de segurança](https://www.electronjs.org/docs/latest/tutorial/security)
-- [electron-builder — Windows](https://www.electron.build/win)
+- [Microsoft WPF documentation](https://learn.microsoft.com/dotnet/desktop/wpf/)
+
+## Credits and license
+
+The branch-local brand mark is [`public/favicon.svg`](public/favicon.svg). Prototype image credits, including watermarked assets not used by the current interface, are listed in [`public/assets/credits.txt`](public/assets/credits.txt). .NET and all third-party packages retain their respective licenses.
+
+There is no repository-wide `LICENSE` file at this time. This README grants no additional license; contact the repository owner before redistributing the project.

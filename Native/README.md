@@ -1,46 +1,85 @@
-# VKxd Launcher — Windows nativo
+<div align="center">
+  <img src="../public/favicon.svg" width="68" alt="VKxd Launcher mark" />
+  <h1>VKxd Launcher — WPF</h1>
+  <p>Native C# / .NET 10 desktop client for Windows x64.</p>
+  <p><a href="https://github.com/katakishi0/launchek/actions/workflows/native-windows.yml">Windows build artifacts</a> · <a href="../README.md">Branch overview</a></p>
+</div>
 
-Esta pasta contém a variante **aplicativo Windows nativo**, feita em C#/.NET 10 e WPF. Ela não renderiza interface web e não depende de Vite, Chromium ou Electron. A branch desta variante é `native-windows`; `main` mantém a versão anterior baseada em Electron.
+This directory contains the WPF desktop application on the `native-windows` branch. It renders its interface with native Windows controls; it does not use a browser, WebView, Electron, or Chromium.
 
-## Compilar e testar no Windows
+## Build and test
 
-Instale o .NET 10 SDK e rode na raiz do repositório:
+Install the .NET 10 SDK. From the repository root, run:
 
 ```powershell
-dotnet build Native/VKxd.Launcher/VKxd.Launcher.csproj -c Release -r win-x64
 dotnet test Native/VKxd.Launcher.Tests/VKxd.Launcher.Tests.csproj -c Release
+dotnet build Native/VKxd.Launcher/VKxd.Launcher.csproj -c Release -r win-x64
 dotnet publish Native/VKxd.Launcher/VKxd.Launcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 ```
 
-O executável publicado fica em `Native/VKxd.Launcher/bin/Release/net10.0-windows/win-x64/publish/VKxd.Launcher.exe`. O workflow `.github/workflows/native-windows.yml` compila no runner Windows, inicia o executável publicado e verifica se a janela principal aparece com o título esperado e responde antes de publicar o executável como artefato do Actions por 30 dias. Essa verificação é um teste de inicialização/responsividade, não valida compatibilidade de jogos, drivers ou Vulkan.
+The published single-file executable is written to `Native/VKxd.Launcher/bin/Release/net10.0-windows/win-x64/publish/VKxd.Launcher.exe`. The [`native-windows.yml`](../.github/workflows/native-windows.yml) workflow runs the unit tests, builds and publishes the app, then launches the published executable on a Windows runner. Its smoke test requires the expected main-window title and a responsive `WM_NULL` probe. This verifies startup and window responsiveness; it does not exercise every control or test a game, graphics driver, Vulkan support, or compatibility.
 
-## Diagnósticos de inicialização
+The Actions artifact is named `VKxd-Launcher-Native-Windows-x64-<commit>` and is retained for 30 days. The workflow does not create a permanent GitHub Release, an installer, or a signed binary.
 
-Falhas ao construir/mostrar a janela e exceções não tratadas do dispatcher WPF são exibidas ao usuário e registradas em `%LOCALAPPDATA%\VKxd\Launcher\logs\launcher.log`. Exceções não tratadas no domínio do processo e tarefas não observadas também são registradas quando possível. O log tem rotação simples, mantendo o arquivo atual e uma cópia anterior; problemas de escrita do log não interrompem o app.
+## Library and local data
 
-## Biblioteca e catálogo
+The library is empty until the user selects local `.exe` files. The launcher stores the library, per-game graphics profiles, favorite flags, most recent launch timestamps, catalog sources, and install manifests under:
 
-Jogos são adicionados por seletor de `.exe`; biblioteca, fontes e perfis ficam em `%LOCALAPPDATA%\VKxd\Launcher`. Remover um jogo da biblioteca não apaga seus arquivos. O inventário de hardware usa WMI local. As recomendações são heurísticas informativas, não verificações de suporte a Vulkan ou compatibilidade.
+```text
+%LOCALAPPDATA%\VKxd\Launcher
+```
 
-O catálogo consulta releases públicas de projetos HTTPS no GitHub e GitLab, expondo os assets disponíveis, URLs de download, tamanho quando a API o informa e SHA-256 quando publicado. Selecione uma release e um asset, escolha o jogo na biblioteca e use **Associar asset ao jogo selecionado**. O asset escolhido, a camada e as opções de perfil são persistidos separadamente por jogo.
+Removing a library entry does not delete the executable. History currently records the most recent launcher-start time per game; it is not a multi-entry event log. Startup and unhandled WPF exceptions are written, when possible, to:
 
-## Aplicar e restaurar DXVK/VKD3D
+```text
+%LOCALAPPDATA%\VKxd\Launcher\logs\launcher.log
+```
 
-A alteração da pasta do jogo é explícita. **Aplicar DLLs do perfil** solicita confirmação com aviso de anti-cheat, baixa o asset HTTPS escolhido (limite de 500 MiB), confere o tamanho anunciado quando disponível e valida o SHA-256 quando publicado. A extração tem limite de 1 GiB de conteúdo e 10.000 entradas; somente DLLs allowlist são consideradas, em pastas que correspondam à arquitetura PE detectada do executável:
+The log keeps a current file and one rotated copy. Logging failures do not stop the app.
 
-- DXVK: `d3d8.dll`, `d3d9.dll`, `d3d10core.dll`, `d3d11.dll` e `dxgi.dll`.
-- VKD3D-Proton: `d3d12.dll` e `d3d12core.dll`.
+## Catalog and per-game profiles
 
-São suportados `.zip`, `.tar.gz`, `.tgz`, `.tar.zst`, `.tzst` e `.tar`. Arquivos Zstandard são descompactados em streaming por `ZstdSharp.Port` com janela de decodificação limitada a 128 MiB; também se aplicam limites de 1 GiB de conteúdo expandido e 10.000 entradas. Caminhos absolutos, traversal e conteúdo fora da arquitetura/lista permitida não são extraídos para a pasta do jogo. Assets sem DLLs correspondentes à camada/arquitetura selecionada são recusados.
+Built-in sources include the official DXVK and VKD3D-Proton repositories plus the supplied Ph42oN DXVK GPLAsync and Sporif DXVK async examples. You can add public HTTPS GitHub or GitLab repositories. Release tags and assets come from the repositories' public release APIs; the launcher does not invent versions. Network errors, rate limits, private repositories, or projects without published releases can leave the lists empty.
 
-Antes da primeira substituição de cada DLL existente, o launcher grava uma cópia local em `%LOCALAPPDATA%\VKxd\Launcher\installs`; arquivos novos também são registrados para remoção na restauração. Em aplicações seguintes, uma DLL rastreada só pode ser atualizada se seu SHA-256 ainda corresponder à cópia instalada pelo launcher. **Restaurar backups** substitui/remove somente arquivos que ainda correspondam ao hash da versão instalada; arquivo modificado, ausente, backup alterado ou operação incompleta é tratado como conflito e preservado, sem sobrescrita automática. Após um conflito, resolva a situação manualmente; backups e estado permanecem no dispositivo.
+Select a game's graphics layer, release, and downloadable asset, then associate that asset with the selected game's profile. Choosing an asset does not install it. DXVK HUD, async, and cache controls are DXVK-only settings; the launcher passes their environment variables only when it starts a game. Their behavior depends on the selected DLL build and is not guaranteed. These controls are not applied to VKD3D-Proton.
 
-O launcher não instala drivers, injeta DLLs no processo, nem garante que o jogo funcionará. DXVK/VKD3D e forks são software de terceiros; podem causar falhas e podem conflitar com mecanismos anti-cheat ou regras do serviço. Confirme a permissão do jogo antes de aplicar. HUD, async e cache DXVK do perfil são enviados somente como variáveis de ambiente ao processo iniciado pelo launcher (`DXVK_HUD=fps`, `DXVK_ASYNC=1`, `DXVK_STATE_CACHE=1`); essas opções não são garantidas por todo fork. Para VKD3D, essas opções específicas de DXVK não são definidas.
+## Hardware inventory
 
-## Smoke test e cobertura
+The app reads CPU vendor/model, Windows caption, installed physical RAM, and available RAM through local WMI queries. It recognizes Jasper Lake only for a CPU model explicitly containing `N5100`; other codenames remain unidentified rather than guessed. GPU names come from `Win32_VideoController`. When a non-integrated adapter is detected, entries classified as integrated by model name are omitted from the primary list.
 
-O projeto `Native/VKxd.Launcher.Tests` compila diretamente a lógica de instalação em um alvo .NET 10 portátil e testa filtragem por arquitetura, caminhos de arquivo, detecção de arquitetura PE, extração `.tar.zst`, backup/restauração e preservação de conflitos. Neste sandbox, os 6 testes passaram; o build e o publish Windows x64 locais também passaram.
+This WMI inventory does not retrieve dedicated VRAM, so the interface reports it as unavailable instead of estimating it from shared memory. Hardware-based recommendations are heuristics only; they do not verify a Vulkan driver, a game's API, stability, compatibility, or performance.
 
-Na execução Windows `46991260923`, os testes, build e publish passaram. O smoke test observou a janela principal intitulada **`VKxd Launcher`** com `Responding=True`, e o executável foi enviado como artefato do Actions. Essa validação confirma apenas a inicialização e a resposta da janela nesse runner, não todas as funções do launcher nem compatibilidade com jogos, drivers ou Vulkan.
+## Applying and restoring DLLs
 
-As execuções anteriores `46989629677` e `46990302717` falharam antes de mostrar a janela, com código `0xC0000409`, evento de aplicação em `USER32.dll` e sem `launcher.log`. A análise do manifesto encontrou `PerMonitorV2` no elemento legado `dpiAware`; pela documentação da Microsoft, esse elemento usa valores como `true/pm`, enquanto `PerMonitorV2` pertence ao elemento `dpiAwareness` da namespace de 2016. O manifesto foi corrigido para declarar ambos os valores documentados. A execução `46991260923` passou após a correção, embora o resultado por si só não prove causalidade. Referência: [Microsoft — Application manifests](https://learn.microsoft.com/en-us/windows/win32/sbscs/application-manifests).
+Changes to a game directory are explicit. **Apply DLLs from profile** presents an anti-cheat warning and requires confirmation before downloading or replacing files. Downloads are limited to 500 MiB. The launcher checks the advertised size when available and verifies SHA-256 when the release API publishes one; a published hash does not establish that a third-party binary is safe.
+
+Supported package formats are `.zip`, `.tar.gz`, `.tgz`, `.tar.zst`, `.tzst`, and `.tar`. Expanded content is limited to 1 GiB and 10,000 entries. Zstandard streams are decoded with a maximum 128 MiB window. Absolute paths, traversal, wrong-architecture files, and DLLs outside the allowlist are not written into the game directory. The executable's PE architecture determines which package paths are eligible.
+
+The allowed DLL names are:
+
+| Layer | DLLs |
+| --- | --- |
+| DXVK | `d3d8.dll`, `d3d9.dll`, `d3d10core.dll`, `d3d11.dll`, `dxgi.dll` |
+| VKD3D-Proton | `d3d12.dll`, `d3d12core.dll` |
+
+Before replacing an existing DLL for the first time, VKxd saves a local copy and records the installed-file hash under `%LOCALAPPDATA%\VKxd\Launcher\installs`. New files are also recorded so they can be removed during restoration. On later updates, a tracked file is replaced only if its current hash still matches the version last installed by VKxd.
+
+**Restore backups** is a separate explicit action. Restoration replaces or removes only files that still match the installer's recorded hash. Modified files, missing files, changed backups, and incomplete operations are reported as conflicts and preserved; VKxd does not overwrite them automatically. Keep the local backup and install-state files until you have resolved any conflict and completed restoration.
+
+## Launch environment and safety
+
+When VKxd starts a game, it may pass `DXVK_HUD=fps`, `DXVK_ASYNC=1`, or `DXVK_STATE_CACHE=1` according to the saved DXVK profile. `DXVK_ASYNC` is experimental and useful only with a compatible fork. These variables do not install DLLs and do not guarantee that a game will load a layer. VKD3D-Proton does not receive these DXVK-specific variables.
+
+The launcher does not install or replace graphics drivers, inject a layer into an already-running process, verify a Vulkan ICD, or guarantee Windows support for DXVK/VKD3D-Proton. These projects are primarily associated with Wine/Proton workflows. Replacing game-directory DLLs can break a game, violate its rules, trigger anti-cheat, or result in a suspension or ban. Confirm that the game's publisher permits the change; do not use it with protected games unless explicitly allowed.
+
+## Sources
+
+- [DXVK releases](https://github.com/doitsujin/dxvk/releases)
+- [VKD3D-Proton releases](https://github.com/HansKristian-Work/vkd3d-proton/releases)
+- [DXVK GPLAsync — Ph42oN](https://gitlab.com/Ph42oN/dxvk-gplasync)
+- [DXVK async — Sporif](https://github.com/Sporif/dxvk-async/releases)
+- [Microsoft WPF documentation](https://learn.microsoft.com/dotnet/desktop/wpf/)
+
+## License
+
+No repository-wide `LICENSE` file is present. This README grants no additional license. .NET and third-party dependencies remain subject to their upstream licenses; contact the repository owner before redistributing VKxd Launcher.
