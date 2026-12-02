@@ -1,0 +1,10 @@
+# Nebula Launcher — TODO
+
+- [x] **Dashboard em português com layout de launcher desktop:** criar uma janela escura de proporção desktop inspirada na imagem enviada, com navegação lateral, busca, destaque principal, jogos recentes, seção de destaque, notícias, ações rápidas e painel do sistema.
+- [x] **Navegação e biblioteca:** incluir telas/seções para Início, Meus Jogos, Biblioteca, Downloads, Favoritos, Histórico, Configurações e Sobre; oferecer biblioteca demonstrativa com cartões e ação para configurar um perfil por jogo, sem sugerir que os jogos de exemplo estejam instalados.
+- [x] **Central gráfica por jogo:** oferecer controles demonstrativos para driver/compatibilidade e versões reais do DXVK, distinguindo DXVK para Direct3D 8–11 e o requisito de Vulkan; exibir links para as páginas oficiais de release.
+- [x] **Mesa Dozen com limites explícitos:** oferecer Mesa Dozen como opção de Vulkan sobre Direct3D 12, informar que pode tentar usar a GPU Intel UHD mas não há garantia de funcionamento no N5100, e que o pacote 26.3.1 revisado declara Vulkan 1.1.363, não 1.4.
+- [x] **VKD3D-Proton sem promessa indevida:** incluir a versão e links oficiais, identificar que traduz Direct3D 12 para Vulkan, requer Vulkan 1.3 e que o foco principal é Proton/Wine; esclarecer que uso nativo no Windows é limitado/voltado a testes e que Dozen 1.1.363 não atende ao requisito Vulkan 1.3.
+- [x] **Estado técnico honesto:** apresentar Intel Celeron N5100/Intel UHD como informação fornecida pelo usuário, não como detecção ao vivo; não afirmar FPS, uso de RAM, aceleração ou compatibilidade que não foram medidos.
+- [x] **Preferências locais e limites do protótipo:** salvar escolhas demonstrativas no localStorage; não instalar DLLs, baixar/injetar drivers, modificar o Registro/sistema nem executar jogos; apresentar estados de interface para ações demonstrativas.
+- [x] **Prévia pronta e navegável:** implementar e validar o app no Preview do projeto, com rotas e recursos visuais locais, e salvar o resultado como checkpoint no projeto canônico.
