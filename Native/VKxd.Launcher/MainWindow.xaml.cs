@@ -25,7 +25,6 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<GameEntry> _visibleGames = [];
     private readonly ObservableCollection<GameEntry> _favorites = [];
     private readonly ObservableCollection<GameEntry> _history = [];
-    private readonly ObservableCollection<GameEntry> _recentGames = [];
     private readonly ObservableCollection<CommunitySource> _sources = [];
     private readonly ObservableCollection<ReleaseAsset> _releaseAssets = [];
     private readonly string _dataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VKxd", "Launcher");
@@ -44,7 +43,6 @@ public partial class MainWindow : Window
         GameList.ItemsSource = _visibleGames;
         FavoritesList.ItemsSource = _favorites;
         HistoryList.ItemsSource = _history;
-        RecentGamesList.ItemsSource = _recentGames;
         SourceList.ItemsSource = _sources;
         AssetList.ItemsSource = _releaseAssets;
         Loaded += MainWindow_Loaded;
@@ -146,15 +144,15 @@ public partial class MainWindow : Window
         CatalogView.Visibility = view == "Catalog" ? Visibility.Visible : Visibility.Collapsed;
         SystemView.Visibility = view == "System" ? Visibility.Visible : Visibility.Collapsed;
         AboutView.Visibility = view == "About" ? Visibility.Visible : Visibility.Collapsed;
-        (PageTitle.Text, PageSubtitle.Text) = view switch
+        PageTitle.Text = view switch
         {
-            "Games" => ("Meus jogos", "Sua biblioteca local, adicionada e gerenciada por você."),
-            "Favorites" => ("Favoritos", "Atalhos locais para os jogos que você marcou."),
-            "History" => ("Histórico", "Jogos iniciados recentemente neste launcher."),
-            "Catalog" => ("Catálogo", "Fontes públicas, releases e assets de camadas gráficas."),
-            "System" => ("Meu sistema", "Inventário local e sugestões heurísticas."),
-            "About" => ("Sobre e ajuda", "Como usar o VKxd Launcher com segurança."),
-            _ => ("Início", "Sua biblioteca local, organizada do seu jeito.")
+            "Games" => "Meus jogos",
+            "Favorites" => "Favoritos",
+            "History" => "Histórico",
+            "Catalog" => "Catálogo",
+            "System" => "Meu sistema",
+            "About" => "Sobre e ajuda",
+            _ => "Início"
         };
         UpdateViewCollections();
     }
@@ -191,10 +189,6 @@ public partial class MainWindow : Window
         if (selectedGame is not null && _visibleGames.Contains(selectedGame)) GameList.SelectedItem = selectedGame;
         Replace(_favorites, _games.Where(g => g.IsFavorite && MatchesSearch(g, query)).OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase));
         Replace(_history, _games.Where(g => g.LastPlayedAt.HasValue && MatchesSearch(g, query)).OrderByDescending(g => g.LastPlayedAt));
-        Replace(_recentGames, _games.Where(g => g.LastPlayedAt.HasValue).OrderByDescending(g => g.LastPlayedAt).Take(5));
-        HomeGameCount.Text = _games.Count.ToString();
-        HomeFavoriteCount.Text = _games.Count(g => g.IsFavorite).ToString();
-        HomeRecentCount.Text = _games.Count(g => g.LastPlayedAt.HasValue).ToString();
         LibraryEmptyText.Text = query.Length > 0 ? "Nenhum jogo corresponde à busca. Tente outro nome ou caminho." : "Sua biblioteca está vazia. Adicione um executável para começar.";
         LibraryEmptyText.Visibility = _visibleGames.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         FavoritesEmptyText.Visibility = _favorites.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -227,11 +221,6 @@ public partial class MainWindow : Window
     private void HistoryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (HistoryList.SelectedItem is GameEntry game) SelectGameAndOpen(game);
-    }
-
-    private void RecentGamesList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        if (RecentGamesList.SelectedItem is GameEntry game) { SelectGameAndOpen(game); Launch_Click(this, new RoutedEventArgs()); }
     }
 
     private void SelectGameAndOpen(GameEntry game)
