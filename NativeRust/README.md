@@ -1,6 +1,6 @@
-# VKxd Launcher — Native Rust for Windows
+# VKxd Launcher — Native Rust for Windows (Experimental)
 
-VKxd Launcher is a native Windows desktop launcher implemented in Rust with `egui`/`eframe` and the `wgpu` renderer. Its user interface is in Brazilian Portuguese. This independent `native-rust` branch does not use HTML, Electron, Chromium, or a WebView. The other implementations remain on `main` (Electron) and `native-windows` (WPF/C#).
+VKxd Launcher is an experimental native Windows desktop launcher implemented in Rust with `egui`/`eframe` and the `wgpu` renderer. Its user interface is in Brazilian Portuguese. This independent `rust-experimental` branch does not use HTML, Electron, Chromium, or a WebView. The other implementations remain on `main` (Electron) and `native-windows` (WPF/C#).
 
 ## Build and test
 

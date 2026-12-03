@@ -1,6 +1,6 @@
-# VKxd Launcher — Native Rust
+# VKxd Launcher — Native Rust (Experimental)
 
-This branch, `native-rust`, contains the Rust-native Windows desktop implementation of VKxd Launcher. It is maintained independently from `main` (Electron) and `native-windows` (WPF/C#); those branches are not merged by this variant.
+This experimental branch, `rust-experimental`, contains the Rust-native Windows desktop implementation of VKxd Launcher. It is maintained independently from `main` (Electron) and `native-windows` (WPF/C#); it does not replace or merge into those branches.
 
 The interface is written in Brazilian Portuguese and uses a native `egui`/`eframe` window with the `wgpu` renderer. It does not embed HTML, Electron, Chromium, or a WebView. See [`NativeRust/README.md`](NativeRust/README.md) for features, safeguards, build instructions, and limitations.
 

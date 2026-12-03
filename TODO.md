@@ -1,6 +1,6 @@
 # VKxd Launcher — Native Rust TODO
 
-This checklist is specific to the independent `native-rust` branch.
+This checklist is specific to the independent `rust-experimental` branch.
 
 - [x] **Native desktop shell:** use Rust with `egui`/`eframe`; do not embed HTML, Electron, Chromium, or WebView.
 - [x] **Brazilian Portuguese interface:** provide navigation for home, library, favorites, history, per-game profiles, release catalog, system information, and help.
@@ -11,7 +11,7 @@ This checklist is specific to the independent `native-rust` branch.
 - [x] **Explicit DLL operations:** keep installation and restoration distinct and confirmed; retain HTTPS/host restrictions, size and extraction limits, architecture/API allowlists, backups, hashes, and conflict-preserving restore behavior.
 - [x] **Warnings and scope:** explain anti-cheat, game terms, failure/ban risks, and the limited DXVK/VKD3D-Proton/fork scope of optional settings.
 - [x] **Strict Windows smoke:** require the exact main-window title and a `WM_NULL` response; reject startup-error dialogs.
-- [ ] **Windows validation after renderer/UI changes:** run the latest workflow on `native-rust`; only mark the variant verified if the strict main-window smoke passes.
+- [ ] **Windows validation after renderer/UI changes:** run the latest workflow on `rust-experimental`; only mark the variant verified if the strict main-window smoke passes.
 - [ ] **Artifact verification:** after a passing workflow, record its run ID, exact artifact name, retention, and smoke evidence in the release notes.
 
 The last recorded strict Windows smoke, workflow [46992720345](https://github.com/katakishi0/launchek/actions/runs/46992720345), failed with an OpenGL initialization error. The change to `wgpu` has not yet been validated by a later Windows run.

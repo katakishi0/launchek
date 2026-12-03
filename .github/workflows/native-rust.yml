@@ -2,7 +2,7 @@ name: Build VKxd Launcher Rust Native for Windows
 
 on:
   push:
-    branches: [native-rust]
+    branches: [rust-experimental]
   workflow_dispatch:
 
 permissions:

@@ -2,7 +2,7 @@
 
 ## Current scope
 
-Maintain `native-rust` independently from `main` (Electron) and `native-windows` (WPF/C#). Keep the UI in Brazilian Portuguese, the README documentation in professional English, and the library empty until the user manually adds games. Preserve explicit, separately confirmed DLL installation/restoration and the existing safety constraints.
+Maintain the experimental branch `rust-experimental` independently from `main` (Electron) and `native-windows` (WPF/C#). Keep the UI in Brazilian Portuguese, the README documentation in professional English, and the library empty until the user manually adds games. Preserve explicit, separately confirmed DLL installation/restoration and the existing safety constraints.
 
 ## Validation gates
 
