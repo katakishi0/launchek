@@ -62,7 +62,8 @@ async function checkLauncherUpdate() {
     const candidates = new Map();
     for (const item of payloads[0]) {
       const tag = String(item.tag_name || '').trim();
-      const match = tag.match(/^electron-beta\.(\d+(?:\.\d+){0,3})$/i);
+      if (item.draft || item.prerelease) continue;
+      const match = tag.match(/^electron-v(\d+(?:\.\d+){0,3})$/i);
       if (!match) continue;
       const version = versionParts(match[1]);
       if (!version) continue;

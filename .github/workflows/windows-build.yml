@@ -80,10 +80,22 @@ jobs:
       - name: Package Windows installer
         run: pnpm exec electron-builder --win nsis --x64 --publish never
 
+      - name: Generate installer checksum
+        shell: pwsh
+        run: |
+          $installers = Get-ChildItem -LiteralPath 'release' -Filter '*.exe' -File
+          if (-not $installers) { throw 'No Windows installer was produced.' }
+          foreach ($installer in $installers) {
+            $digest = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$digest  $($installer.Name)" | Set-Content -Path "$($installer.FullName).sha256.txt" -Encoding ascii
+          }
+
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
           name: VKxd-Launcher-Windows-${{ github.sha }}
-          path: release/*.exe
+          path: |
+            release/*.exe
+            release/*.exe.sha256.txt
           if-no-files-found: error
           retention-days: 30

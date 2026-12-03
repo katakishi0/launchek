@@ -1,71 +1,79 @@
 <div align="center">
   <img src="public/favicon.svg" width="78" alt="VKxd Launcher mark" />
   <h1>VKxd Launcher</h1>
-  <p>Electron desktop source variant for a locally managed Windows game library.</p>
+  <p>Electron desktop source for a locally managed Windows game library.</p>
   <p>
-    <a href="https://github.com/katakishi0/launchek/actions/workflows/windows-build.yml">Windows build workflow</a>
+    <a href="https://github.com/katakishi0/launchek/releases/tag/electron-v0.2.0">Download stable v0.2.0</a>
+    · <a href="https://github.com/katakishi0/launchek/actions/workflows/windows-build.yml">Windows workflow</a>
     · <a href="https://github.com/katakishi0/launchek/issues">Report an issue</a>
   </p>
+  <p><a href="https://github.com/katakishi0/launchek/actions/workflows/windows-build.yml"><img src="https://github.com/katakishi0/launchek/actions/workflows/windows-build.yml/badge.svg?branch=electron" alt="Electron Windows build status" /></a></p>
 </div>
 
-This branch, `electron`, contains the Electron/Vite implementation source. The interface is in Brazilian Portuguese. The library starts empty, and games are added manually by selecting a local Windows executable. The `main` branch is an overview of all variants; see the [`native-windows`](https://github.com/katakishi0/launchek/tree/native-windows) and [`native-python`](https://github.com/katakishi0/launchek/tree/native-python) branches for the native implementations.
+This branch, `electron`, contains the Electron/Vite implementation source. The desktop interface is in Brazilian Portuguese. The library starts empty: users explicitly select local Windows executables to add. This is a desktop app; the browser preview is for development and cannot launch games.
 
-> **Latest Windows validation:** [workflow run 47008156958](https://github.com/katakishi0/launchek/actions/runs/47008156958) for commit `90bb0075656232a9bf6b276019e5be2d20ce9a98` passed the Windows build, packaged-renderer smoke check, NSIS packaging, and artifact upload. The artifact is available until 2027-01-02 01:03 UTC. It is a CI installer, not a permanent GitHub Release, and it is unsigned.
+## Screenshot
 
-## Features
+![VKxd Launcher Electron desktop showing the Brazilian Portuguese home screen, empty library, and manual add-game controls](docs/screenshots/vkxd-electron-home.png)
 
-- Add a Windows `.exe` through the desktop file picker, launch it, mark it as a favorite, and review launch history and recent games.
-- Use a responsive dark/neon interface with a vertical sidebar, broad search, manually managed library, favorites, launch history, settings, and useful empty states. No games, news, or hardware metrics are fabricated or inserted.
-- Configure an optional free-text `dxvk.conf` independently for each game. The file starts empty and is preserved as written. When explicitly enabled, the launcher writes it under application data and sets `DXVK_CONFIG_FILE` only for that game's process; it does not install DXVK or alter the game directory.
-- Check the public `katakishi0/launchek` GitHub releases and tags on startup and on demand in **Sobre**. Only `electron-beta.*` tags are considered. The app reports and links to a real release, but never installs an update silently.
+## Current scope
+
+- **Local library:** add a Windows executable using the native file picker, launch it, search the library, mark favorites, and review recent games and launch history. Removing a library record does not delete the executable.
+- **Empty by default:** no games, news, or hardware metrics are fabricated or inserted automatically.
+- **Per-game DXVK configuration:** edit an optional free-text `dxvk.conf`. It starts empty and is stored in launcher data. When explicitly enabled, the launcher points that game's process to the file with `DXVK_CONFIG_FILE`; it does not install DXVK or modify the game directory.
+- **Release catalog:** query public GitHub or GitLab releases and add public repositories. The Electron variant displays release information but does not download or install graphics-layer files.
+- **Hardware information:** show data returned by the local system-information provider; values may be unavailable depending on Windows and the installed driver.
+- **Stable release check:** on startup and on demand in **Sobre**, the app checks published, non-prerelease tags in the `electron-vX.Y.Z` format. It links to a real GitHub release and never downloads or installs updates automatically.
 
 ## Download and install
 
-1. Open the [Windows build workflow](https://github.com/katakishi0/launchek/actions/workflows/windows-build.yml) and select a successful run for the `electron` branch.
-2. Download the `VKxd-Launcher-Windows-<commit>` artifact and extract its contents.
-3. Run the included NSIS installer and open **VKxd Launcher** from the Start menu or desktop shortcut.
-4. Choose **Adicionar jogo**. In desktop mode, this immediately opens the native file picker; select the game's executable to add it. The app then opens the library view. The browser demo cannot launch executables.
+Open the [stable v0.2.0 release](https://github.com/katakishi0/launchek/releases/tag/electron-v0.2.0) and choose one of the Windows x64 assets:
 
-The workflow's smoke gate checks the packaged renderer dashboard and bridge before upload. It is not an end-to-end test of adding or launching a game, GitHub update availability, or Windows-specific process behavior. Artifacts expire after 30 days.
+- **Setup installer:** run `VKxd-Launcher-Electron-0.2.0-x64-Setup.exe` and follow the Windows installer prompts.
+- **Portable ZIP:** extract `VKxd-Launcher-Electron-0.2.0-x64-Portable.zip` to a folder and run `VKxd Launcher.exe`. Keep the extracted files together; no installer is required.
+
+Each package has a `.sha256.txt` sidecar. Verify a download with a SHA-256 utility before running it. The portable package contains the application files, not a self-contained user profile: library and settings data are saved in the standard per-user application-data location and do not travel with the ZIP. The Windows executables are not digitally signed.
+
+Choose **Adicionar jogo** to select an executable. The library remains empty until you add one. Do not delete game files by removing a launcher entry.
 
 ## Build from source
 
 Requirements: Windows, Node.js 22, and pnpm 11.25.0.
 
-```bash
+```powershell
 pnpm install --frozen-lockfile
 pnpm build
 ```
 
-`pnpm dev` starts the Vite development server at `http://localhost:3000`; it is a browser preview, not the Electron desktop shell. `pnpm preview` serves the production Vite build for browser preview, also not the desktop shell. Browser mode stores demo entries in local browser storage, cannot add a real executable path, and cannot launch games.
+`pnpm dev` starts the Vite browser preview at `http://localhost:3000`; it is not the Electron desktop shell. `pnpm preview` serves the production Vite build for browser preview. Browser mode stores demo entries in browser storage and cannot add a real executable path or launch games.
 
-For Electron development, start Vite in one terminal and the Electron shell in another:
+For Electron development, start Vite and the desktop shell in separate terminals:
 
-```bash
+```powershell
 pnpm dev
 pnpm desktop:dev
 ```
 
-Build the Windows NSIS installer with:
+Build the Windows x64 NSIS installer with:
 
-```bash
+```powershell
 pnpm desktop:build:win
 ```
 
-The installer is written under `release/`. The GitHub Actions workflow also supports manual dispatch. There is no unit-test script in this branch. Its workflow smoke check is limited to static renderer/dashboard readiness properties in the packaged app.
+The installer is written under `release/`. The GitHub Actions workflow also builds the packaged Windows app, exercises its renderer and desktop bridge in a smoke check, and uploads the installer and portable ZIP as workflow artifacts. Workflow artifacts are temporary (30-day retention), not permanent releases. There is no unit-test script in this branch; the smoke check does not test every UI action, game launch, live update availability, or Windows-specific behavior across all hardware.
 
 ## Important limits and safety
 
-This Electron version does **not** download, install, or restore game DLLs and does not inject code into a process. The DXVK profile only supplies a configuration-file path to the selected game's process when explicitly enabled; it requires a separately installed, loadable DXVK build. An empty `dxvk.conf` uses DXVK defaults. No other graphics-layer options are applied by the launcher.
+This Electron version does **not** download, install, or restore game DLLs and does not inject code into a process. The DXVK profile only supplies a configuration-file path to the selected game's process when explicitly enabled; it requires a separately installed and loadable DXVK build. An empty `dxvk.conf` uses DXVK defaults. No other graphics-layer options are applied by the launcher.
 
-The launcher does not install or replace graphics drivers, verify a Vulkan ICD, test a game's API, or establish compatibility. VKD3D-Proton is primarily focused on Proton/Wine; Windows behavior depends on the game and driver. Community forks are third-party software. Review their source, license, and risks. Modifying game files or using third-party graphics components may violate game terms, trigger anti-cheat, or result in suspension or a ban; this branch does not perform DLL modification.
+The launcher does not install or replace graphics drivers, verify a Vulkan ICD, test a game's API, or establish compatibility. VKD3D-Proton primarily targets Proton/Wine; Windows behavior depends on the game and driver. Community forks are third-party software. Modifying game files or using third-party graphics components may violate game terms, trigger anti-cheat, or result in suspension or a ban; this branch does not perform DLL modification.
 
 ## Troubleshooting
 
-- **The window is blank:** use a recent artifact from a successful workflow run for this branch. The smoke check verifies the rendered empty-library home, navigation, desktop bridge, stylesheet, and hero.
-- **Update check fails:** check network access and GitHub availability. Failed or timed-out requests leave the interface usable; no download or installation is attempted.
-- **DXVK settings have no effect:** confirm DXVK is independently installed and loaded by the game. `DXVK_CONFIG_FILE` only points DXVK to the per-game config and does not install or activate the layer.
-- **A game does not start:** check the selected executable and its permissions. The launcher does not modify game files or graphics drivers.
+- **The window is blank or does not start:** download a fresh Windows x64 package from the stable release or use a successful run from the [`electron` workflow](https://github.com/katakishi0/launchek/actions/workflows/windows-build.yml). The CI smoke check validates packaged renderer content and bridge readiness, not every desktop action.
+- **The update check does not show a release:** it checks published stable `electron-vX.Y.Z` tags, not prereleases such as `electron-beta.1`. Network errors or GitHub limits may temporarily prevent lookup; the rest of the interface remains available.
+- **DXVK settings have no effect:** confirm DXVK is independently installed and loaded by the game. `DXVK_CONFIG_FILE` points DXVK at the per-game config; it does not install or activate the graphics layer.
+- **A game does not start:** confirm the selected executable and its permissions. The launcher does not change game files or graphics drivers.
 
 ## Credits and license
 
