@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Windows.Automation;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -50,11 +51,13 @@ public partial class MainWindow : Window
         {
             await LoadDataAsync();
             await DetectHardwareAsync();
+            AutomationProperties.SetHelpText(StatusText, "VKxdLauncherStartupComplete");
             StartupDiagnostics.Write("Initial library load and hardware detection completed.");
         }
         catch (Exception ex)
         {
             StartupDiagnostics.Write("Main window initialization failed after it was shown.", ex);
+            AutomationProperties.SetHelpText(StatusText, "VKxdLauncherStartupFailed");
             StatusText.Text = "A inicialização falhou; consulte o diagnóstico local.";
             MessageBox.Show(
                 $"A janela abriu, mas a inicialização não foi concluída.\n\nDetalhes: {ex.Message}\n\nDiagnóstico: {StartupDiagnostics.LogFilePath}",
@@ -96,7 +99,7 @@ public partial class MainWindow : Window
         {
             StartupDiagnostics.Write("Failed to load local launcher data.", ex);
             StatusText.Text = "Não foi possível ler alguns dados locais.";
-            MessageBox.Show($"Falha ao carregar a biblioteca local:\n{ex.Message}", "VKxd Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+            throw;
         }
         finally { _loading = false; }
     }

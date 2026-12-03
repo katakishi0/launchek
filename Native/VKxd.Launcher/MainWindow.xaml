@@ -44,7 +44,7 @@
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
       <DockPanel Grid.Row="0" Margin="0,0,0,17" LastChildFill="False">
         <StackPanel DockPanel.Dock="Left"><TextBlock x:Name="PageTitle" Text="Início" FontSize="24" FontWeight="Bold"/><TextBlock x:Name="PageSubtitle" Text="Sua biblioteca local, organizada do seu jeito." Foreground="#91A3BC" FontSize="12" Margin="0,4,0,0"/></StackPanel>
-        <TextBox x:Name="SearchBox" DockPanel.Dock="Right" Width="280" Margin="12,3,0,3" VerticalContentAlignment="Center" ToolTip="Buscar jogos por nome ou caminho" TextChanged="SearchBox_TextChanged"/><TextBlock DockPanel.Dock="Right" Text="⌕" FontSize="20" Foreground="#55D9F3" VerticalAlignment="Center" Margin="-272,0,0,0" IsHitTestVisible="False"/><TextBlock x:Name="StatusText" DockPanel.Dock="Right" Text="Pronto" Foreground="#91A3BC" VerticalAlignment="Center" Margin="15,0,5,0"/>
+        <TextBox x:Name="SearchBox" DockPanel.Dock="Right" Width="280" Margin="12,3,0,3" VerticalContentAlignment="Center" ToolTip="Buscar jogos por nome ou caminho" TextChanged="SearchBox_TextChanged"/><TextBlock DockPanel.Dock="Right" Text="⌕" FontSize="20" Foreground="#55D9F3" VerticalAlignment="Center" Margin="-272,0,0,0" IsHitTestVisible="False"/><TextBlock x:Name="StatusText" AutomationProperties.AutomationId="LauncherStartupStatus" DockPanel.Dock="Right" Text="Pronto" Foreground="#91A3BC" VerticalAlignment="Center" Margin="15,0,5,0"/>
       </DockPanel>
       <Grid Grid.Row="1">
         <Grid x:Name="HomeView" Visibility="Visible"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>

@@ -9,6 +9,7 @@ $resolvedPath = (Resolve-Path -LiteralPath $ExecutablePath -ErrorAction Stop).Pa
 $process = $null
 $startedAt = [DateTime]::UtcNow
 $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+Add-Type -AssemblyName UIAutomationClient
 
 function Write-StartupDiagnostics {
     $logPath = Join-Path $env:LOCALAPPDATA 'VKxd\Launcher\logs\launcher.log'
@@ -49,8 +50,25 @@ try {
             $responding = $process.Responding
             Write-Host "Observed window '$title'; Responding=$responding."
             if ($title -eq 'VKxd Launcher' -and $responding) {
-                Write-Host 'Native launcher smoke test passed.'
-                exit 0
+                try {
+                    $root = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+                    $condition = [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
+                        'LauncherStartupStatus')
+                    $marker = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+                    $startupState = if ($null -ne $marker) { $marker.Current.HelpText } else { '' }
+                    if ($startupState -eq 'VKxdLauncherStartupFailed') {
+                        Write-StartupDiagnostics
+                        throw 'Launcher displayed its main window but initialization failed.'
+                    }
+                    if ($startupState -eq 'VKxdLauncherStartupComplete') {
+                        Write-Host 'Native launcher startup and UI Automation smoke test passed.'
+                        exit 0
+                    }
+                } catch {
+                    if ($_.Exception.Message -match 'initialization failed') { throw }
+                    Write-Host "Waiting for the launcher startup marker: $($_.Exception.Message)"
+                }
             }
         }
         Start-Sleep -Milliseconds 500
