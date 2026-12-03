@@ -35,6 +35,37 @@ jobs:
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
           .github/scripts/native-smoke-test.ps1 -ExecutablePath Native/VKxd.Launcher/bin/Release/net10.0-windows/win-x64/publish/VKxd.Launcher.exe -ScreenshotPath artifacts/vkxd-wpf-window.png
 
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build and smoke test per-user installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path installer-output | Out-Null
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc '/Qp' ("/O{0}\installer-output" -f $env:GITHUB_WORKSPACE) 'Native/VKxd.Launcher/installer/VKxd-WPF.iss'
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup exited with code $LASTEXITCODE" }
+          $installer = Join-Path $env:GITHUB_WORKSPACE 'installer-output\VKxd-Launcher-Native-Windows-WPF-beta.1-x64-Setup.exe'
+          $installDir = Join-Path $env:TEMP 'VKxdWpfInstallerSmoke'
+          if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
+          $arguments = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR="{0}"' -f $installDir
+          $install = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "WPF installer exited with code $($install.ExitCode)" }
+          & .github/scripts/native-smoke-test.ps1 -ExecutablePath (Join-Path $installDir 'VKxd.Launcher.exe')
+          $digest = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  $(Split-Path $installer -Leaf)" | Set-Content -Path "$installer.sha256.txt" -Encoding ascii
+
+      - name: Upload native installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: VKxd-Launcher-Native-Windows-WPF-Setup-${{ github.sha }}
+          path: |
+            installer-output/*.exe
+            installer-output/*.sha256.txt
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload WPF smoke screenshot
         uses: actions/upload-artifact@v4
         with:
