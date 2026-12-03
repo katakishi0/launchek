@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path $args[0]).Path
+$expectedImageName = [IO.Path]::GetFileName($exe)
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Launcher executable not found: $exe" }
 
 $expectedTitle = 'VKxd Launcher — Python nativo'
@@ -55,8 +56,8 @@ try {
     do {
         $process.Refresh()
 
-        # PyInstaller --onefile runs the GUI in a child process. Track only descendants
-        # of this invocation that execute the same packaged file; do not inspect unrelated windows.
+        # PyInstaller --onefile can extract its GUI child under a temporary path, so the
+        # image basename is also checked. Descendants remain scoped to this invocation.
         $processTable = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
         $added = $true
         while ($added) {
@@ -64,9 +65,14 @@ try {
             foreach ($row in $processTable) {
                 $pidValue = [int]$row.ProcessId
                 $parentValue = [int]$row.ParentProcessId
-                if ($ownedPids.Contains($parentValue) -and -not $ownedPids.Contains($pidValue) -and $row.ExecutablePath -and [IO.Path]::GetFullPath($row.ExecutablePath) -eq $exe) {
-                    $null = $ownedPids.Add($pidValue)
-                    $added = $true
+                if ($ownedPids.Contains($parentValue) -and -not $ownedPids.Contains($pidValue) -and $row.ExecutablePath) {
+                    $childPath = [IO.Path]::GetFullPath($row.ExecutablePath)
+                    $sameExecutable = $childPath.Equals($exe, [StringComparison]::OrdinalIgnoreCase)
+                    $sameImageName = [IO.Path]::GetFileName($childPath).Equals($expectedImageName, [StringComparison]::OrdinalIgnoreCase)
+                    if ($sameExecutable -or $sameImageName) {
+                        $null = $ownedPids.Add($pidValue)
+                        $added = $true
+                    }
                 }
             }
         }
