@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory = $true)]
     [string] $ExecutablePath,
-    [int] $TimeoutSeconds = 45
+    [int] $TimeoutSeconds = 45,
+    [string] $ScreenshotPath = ''
 )
 
 $resolvedPath = (Resolve-Path -LiteralPath $ExecutablePath -ErrorAction Stop).Path
@@ -63,6 +64,31 @@ try {
                     }
                     if ($startupState -eq 'VKxdLauncherStartupComplete') {
                         Write-Host 'Native launcher startup and UI Automation smoke test passed.'
+                        if (-not [string]::IsNullOrWhiteSpace($ScreenshotPath)) {
+                            try {
+                                Add-Type -AssemblyName System.Drawing
+                                $bounds = $root.Current.BoundingRectangle
+                                $left = [int][Math]::Floor($bounds.Left)
+                                $top = [int][Math]::Floor($bounds.Top)
+                                $width = [int][Math]::Ceiling($bounds.Width)
+                                $height = [int][Math]::Ceiling($bounds.Height)
+                                if ($width -le 0 -or $height -le 0) { throw 'The launcher window has no capturable bounds.' }
+                                $outputPath = [System.IO.Path]::GetFullPath($ScreenshotPath)
+                                [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($outputPath)) | Out-Null
+                                $bitmap = [System.Drawing.Bitmap]::new($width, $height)
+                                $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+                                try {
+                                    $graphics.CopyFromScreen([System.Drawing.Point]::new($left, $top), [System.Drawing.Point]::Empty, [System.Drawing.Size]::new($width, $height))
+                                    $bitmap.Save($outputPath, [System.Drawing.Imaging.ImageFormat]::Png)
+                                    Write-Host "Saved real WPF window screenshot to $outputPath."
+                                } finally {
+                                    $graphics.Dispose()
+                                    $bitmap.Dispose()
+                                }
+                            } catch {
+                                Write-Warning "Could not capture the optional WPF screenshot: $($_.Exception.Message)"
+                            }
+                        }
                         exit 0
                     }
                 } catch {

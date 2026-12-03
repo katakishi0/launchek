@@ -31,7 +31,17 @@ jobs:
 
       - name: Smoke test published WPF application
         shell: pwsh
-        run: .github/scripts/native-smoke-test.ps1 -ExecutablePath Native/VKxd.Launcher/bin/Release/net10.0-windows/win-x64/publish/VKxd.Launcher.exe
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          .github/scripts/native-smoke-test.ps1 -ExecutablePath Native/VKxd.Launcher/bin/Release/net10.0-windows/win-x64/publish/VKxd.Launcher.exe -ScreenshotPath artifacts/vkxd-wpf-window.png
+
+      - name: Upload WPF smoke screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: VKxd-WPF-Windows-Screenshot-${{ github.sha }}
+          path: artifacts/vkxd-wpf-window.png
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload native executable
         uses: actions/upload-artifact@v4
