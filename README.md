@@ -17,7 +17,7 @@ VKxd Launcher manages a local library of Windows game executables. The interface
 
 ## Release status
 
-The published stable release remains [Electron v0.2.0](https://github.com/katakishi0/launchek/releases/tag/electron-v0.2.0). The newer [Electron source branch](https://github.com/katakishi0/launchek/tree/electron) includes interface refinements and an expanded Windows executable smoke test; those changes are not part of the existing release. No new stable release is being created as part of this update.
+The published stable release remains [Electron v0.2.0](https://github.com/katakishi0/launchek/releases/tag/electron-v0.2.0). The newer [Electron source branch](https://github.com/katakishi0/launchek/tree/electron) passed its [Windows packaged-EXE smoke run #47032141158](https://github.com/katakishi0/launchek/actions/runs/47032141158) on 2026-12-03. The run exercised the actual packaged executable, including the empty library, three palettes, fork-dialog interactions, reduced motion, scrolling, and seven responsive window widths; it also generated temporary portable and installer workflow artifacts. The changes are not part of the existing stable release, which was not changed or republished.
 
 ## Download and install
 
