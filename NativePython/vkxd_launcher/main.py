@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 from typing import Any, Callable
 
@@ -100,12 +101,14 @@ class MainWindow(QMainWindow):
         self.thread_pool = QThreadPool.globalInstance()
         self._workers: set[Worker] = set()
         self._callbacks: dict[str, Callable[[Any, Exception | None], None]] = {}
+        self._active_operation_game_id: str | None = None
         self._build_ui()
         self._apply_theme()
         self._refresh_all()
 
     def _build_ui(self) -> None:
         root = QWidget()
+        root.setObjectName("root")
         root_layout = QHBoxLayout(root)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
@@ -170,6 +173,7 @@ class MainWindow(QMainWindow):
         self.search_box = QLineEdit()
         self.search_box.setPlaceholderText("Buscar jogos por nome ou caminho…")
         self.search_box.setFixedWidth(280)
+        self.search_box.setClearButtonEnabled(True)
         self.search_box.textChanged.connect(self._refresh_game_lists)
         header_layout.addWidget(self.search_box)
         add_btn = QPushButton("＋  Adicionar jogo")
@@ -192,8 +196,10 @@ class MainWindow(QMainWindow):
         self._build_about()
 
     def _apply_theme(self) -> None:
-        self.setStyleSheet("""
-            QMainWindow, QWidget { background: #0b1320; color: #eef5fc; font-family: 'Segoe UI'; font-size: 13px; }
+            self.setStyleSheet("""
+            QMainWindow { background: #0b1320; }
+            QWidget { background: transparent; color: #eef5fc; font-family: 'Segoe UI'; font-size: 13px; }
+            QWidget#root, QWidget#homePage, QScrollArea#homeScroll { background: #0b1320; }
             #sidebar { background: #0a111d; border-right: 1px solid #1b2a3b; }
             #topbar { background: #0d1726; border-bottom: 1px solid #1b2a3b; }
             #brandName { font-size: 17px; font-weight: 700; color: #ffffff; }
@@ -237,15 +243,13 @@ class MainWindow(QMainWindow):
 
     def _build_home(self) -> None:
         page = QWidget()
+        page.setObjectName("homePage")
         layout = QVBoxLayout(page)
         layout.setContentsMargins(24, 22, 24, 22)
         layout.setSpacing(16)
         eyebrow = PlainTextLabel("PAINEL DO SEU PC")
         eyebrow.setObjectName("eyebrowAccent")
         layout.addWidget(eyebrow)
-        title = PlainTextLabel("Início")
-        title.setStyleSheet("font-size: 25px; font-weight: 700;")
-        layout.addWidget(title)
         hero = QFrame()
         hero.setObjectName("hero")
         hero_box = QVBoxLayout(hero)
@@ -294,12 +298,38 @@ class MainWindow(QMainWindow):
         self.recent_list = QListWidget()
         self.recent_list.itemDoubleClicked.connect(lambda item: self._select_game(item.data(Qt.ItemDataRole.UserRole), "library"))
         recent_panel = self._panel(layout, "Acessados recentemente")
+        layout.removeWidget(recent_panel)
+        recent_panel.layout().setContentsMargins(14, 13, 14, 13)
+        self.recent_list.setMinimumHeight(190)
         recent_panel.layout().addWidget(self.recent_list)
-        note = PlainTextLabel("O histórico mostra o último horário de inicialização de cada jogo, não cada execução individual.")
-        note.setObjectName("muted")
-        layout.addWidget(note)
+        content_row = QHBoxLayout()
+        content_row.setSpacing(14)
+        content_row.addWidget(recent_panel, 3)
+        quick_panel = QFrame()
+        quick_panel.setObjectName("panel")
+        quick_box = QVBoxLayout(quick_panel)
+        quick_box.setContentsMargins(15, 13, 15, 13)
+        quick_box.setSpacing(9)
+        quick_title = PlainTextLabel("Acesso rápido")
+        quick_title.setStyleSheet("font-weight: 700; font-size: 14px;")
+        quick_box.addWidget(quick_title)
+        quick_hint = PlainTextLabel("Sua biblioteca começa vazia. Nenhum jogo, capa ou notícia é incluído automaticamente.")
+        quick_hint.setObjectName("muted")
+        quick_hint.setWordWrap(True)
+        quick_box.addWidget(quick_hint)
+        for text, target in [("Abrir minha biblioteca", "library"), ("Consultar catálogo", "catalog"), ("Ver meu sistema", "system")]:
+            action = QPushButton(text)
+            action.clicked.connect(lambda _checked=False, page=target: self._set_page(page))
+            quick_box.addWidget(action)
+        content_row.addWidget(quick_panel, 2)
+        layout.addLayout(content_row)
         layout.addStretch(1)
-        self._add_page("home", page)
+        scroll = QScrollArea()
+        scroll.setObjectName("homeScroll")
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidget(page)
+        self._add_page("home", scroll)
 
     def _build_library_page(self) -> None:
         self.library_page = QWidget()
@@ -324,6 +354,11 @@ class MainWindow(QMainWindow):
         self.sort_button.clicked.connect(self._toggle_sort)
         list_top.addWidget(self.sort_button)
         list_box.addLayout(list_top)
+        self.empty_game_label = PlainTextLabel("")
+        self.empty_game_label.setObjectName("muted")
+        self.empty_game_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_game_label.setWordWrap(True)
+        list_box.addWidget(self.empty_game_label, 1)
         self.game_list = QListWidget()
         self.game_list.currentItemChanged.connect(self._on_game_selected)
         list_box.addWidget(self.game_list, 1)
@@ -464,6 +499,9 @@ class MainWindow(QMainWindow):
     def _set_page(self, page: str) -> None:
         if page not in self.pages:
             return
+        game_pages = {"library", "favorites", "history"}
+        if page not in game_pages and self.current_page in game_pages:
+            self.search_box.clear()
         self.current_page = page
         self.stack.setCurrentWidget(self.pages[page])
         titles = {"home": "Início", "library": "Minha biblioteca", "favorites": "Favoritos", "history": "Histórico", "catalog": "Catálogo de releases", "system": "Meu sistema", "about": "Sobre e ajuda"}
@@ -484,11 +522,13 @@ class MainWindow(QMainWindow):
         if self.selected_game_id:
             self._render_selected_game()
 
-    def _persist(self) -> None:
+    def _persist(self) -> bool:
         try:
             core.save_store(self.store_path, self.store)
+            return True
         except OSError as exc:
             self._set_status(f"Não foi possível salvar os dados locais: {exc}", True)
+            return False
 
     def _set_status(self, message: str, error: bool = False) -> None:
         self.status.setText(message)
@@ -519,7 +559,11 @@ class MainWindow(QMainWindow):
         game = {"id": uuid.uuid4().hex, "title": Path(path).stem, "path": path, "added_at": core.now_stamp(), "last_played": None, "favorite": False, "profile": {"layer": "DXVK", "architecture": "x64", "release": "latest", "asset_name": None, "asset_url": None, "asset_sha256": None, "hud": False, "async_option": False, "state_cache": True, "vkd3d_config": "", "fork": False}}
         self.store["games"].append(game)
         self.selected_game_id = game["id"]
-        self._persist()
+        if not self._persist():
+            self.store["games"].remove(game)
+            self.selected_game_id = None
+            self._refresh_all()
+            return
         self._refresh_all()
         self._set_page("library")
         self._set_status(f"Adicionado à biblioteca: {game['title']}")
@@ -532,12 +576,13 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "game_list"):
             return
         if self.current_page in {"library", "favorites", "history"}:
-            self.game_count.setText(f"{len(self._games_for_page())} JOGO(S) NESTA LISTA")
+            visible_games = self._games_for_page()
+            self.game_count.setText(f"{len(visible_games)} JOGO(S) NESTA LISTA")
             self.sort_button.setText("Ordenar: A–Z" if self.sort_alpha else "Ordenar: recentes")
             old_id = self.selected_game_id
             self.game_list.blockSignals(True)
             self.game_list.clear()
-            for game in self._games_for_page():
+            for game in visible_games:
                 last = f" · último início {game['last_played']}" if game.get("last_played") else " · ainda não iniciado"
                 fav = "★  " if game.get("favorite") else "☆  "
                 item = QListWidgetItem(f"{fav}{game['title']}{last}")
@@ -546,7 +591,17 @@ class MainWindow(QMainWindow):
                 if game["id"] == old_id:
                     self.game_list.setCurrentItem(item)
             self.game_list.blockSignals(False)
-            if old_id and not any(g["id"] == old_id for g in self._games_for_page()):
+            self.game_list.setVisible(bool(visible_games))
+            self.empty_game_label.setVisible(not visible_games)
+            if self.search_box.text().strip():
+                self.empty_game_label.setText("Nenhum jogo corresponde à busca. Limpe o filtro ou tente outro nome/caminho.")
+            elif self.current_page == "favorites":
+                self.empty_game_label.setText("Nenhum favorito ainda. Marque um jogo com a estrela para vê-lo aqui.")
+            elif self.current_page == "history":
+                self.empty_game_label.setText("Nenhum jogo iniciado. Os executáveis abertos pelo launcher aparecem aqui.")
+            else:
+                self.empty_game_label.setText("Sua biblioteca está vazia. Adicione um executável para começar.")
+            if old_id and not any(g["id"] == old_id for g in visible_games):
                 self.selected_game_id = None
             self._render_selected_game()
         if hasattr(self, "recent_list"):
@@ -557,7 +612,7 @@ class MainWindow(QMainWindow):
                 item.setData(Qt.ItemDataRole.UserRole, game["id"])
                 self.recent_list.addItem(item)
             if not recent:
-                self.recent_list.addItem("Nenhum jogo iniciado ainda. Adicione um executável para começar.")
+                self.recent_list.addItem("Nenhum jogo iniciado. Adicione um jogo para começar.")
 
     def _refresh_home_stats(self) -> None:
         if not hasattr(self, "stat_labels"):
@@ -683,10 +738,11 @@ class MainWindow(QMainWindow):
         op_row = QHBoxLayout()
         apply = QPushButton("Aplicar pacote no jogo…")
         apply.setObjectName("primaryButton")
-        apply.setEnabled(bool(profile.get("asset_url")))
+        busy = self._active_operation_game_id is not None
+        apply.setEnabled(bool(profile.get("asset_url")) and not busy)
         apply.clicked.connect(self._apply_selected)
         restore = QPushButton("Restaurar backup…")
-        restore.setEnabled(core.backup_exists(game["id"], self.backup_root))
+        restore.setEnabled(core.backup_exists(game["id"], self.backup_root) and not busy)
         restore.clicked.connect(self._restore_selected)
         op_row.addWidget(apply)
         op_row.addWidget(restore)
@@ -704,10 +760,14 @@ class MainWindow(QMainWindow):
 
     def _save_profile(self, game, layer, arch, release, hud, async_box, cache, vkd3d_config) -> None:
         profile = game["profile"]
+        original = profile.copy()
         profile.update({"layer": layer.currentText(), "architecture": arch.currentText(), "release": release.text().strip() or "latest", "hud": hud.isChecked(), "async_option": async_box.isChecked(), "state_cache": cache.isChecked(), "vkd3d_config": vkd3d_config.text().strip()})
         if profile["layer"] == "VKD3D-Proton":
             profile["hud"], profile["async_option"] = False, False
-        self._persist()
+        if not self._persist():
+            game["profile"] = original
+            self._render_selected_game()
+            return
         self._render_selected_game()
         self._set_status("Perfil gráfico salvo para este jogo.")
 
@@ -746,9 +806,12 @@ class MainWindow(QMainWindow):
         try:
             subprocess.Popen([str(path)], cwd=str(path.parent), env=env, close_fds=True)
             game["last_played"] = core.now_stamp()
-            self._persist()
+            saved = self._persist()
             self._refresh_game_lists()
-            self._set_status(f"Executável iniciado: {game['title']}. Variáveis do perfil foram enviadas ao processo.")
+            message = f"Executável iniciado: {game['title']}. Variáveis do perfil foram enviadas ao processo."
+            if not saved:
+                message += " O horário não foi salvo localmente."
+            self._set_status(message, not saved)
         except OSError as exc:
             QMessageBox.critical(self, "Falha ao iniciar", f"Não foi possível iniciar o executável:\n{exc}")
 
@@ -756,7 +819,9 @@ class MainWindow(QMainWindow):
         game = next((g for g in self.store["games"] if g["id"] == game_id), None)
         if game:
             game["favorite"] = not game.get("favorite", False)
-            self._persist()
+            if not self._persist():
+                game["favorite"] = not game["favorite"]
+                return
             self._refresh_all()
 
     def _remove_selected(self) -> None:
@@ -769,9 +834,14 @@ class MainWindow(QMainWindow):
         choice = QMessageBox.question(self, "Remover da biblioteca", f"Remover {game['title']} da biblioteca? O executável original não será apagado.", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
         if choice != QMessageBox.StandardButton.Yes:
             return
-        self.store["games"] = [g for g in self.store["games"] if g["id"] != game["id"]]
+        original_games = self.store["games"]
+        self.store["games"] = [g for g in original_games if g["id"] != game["id"]]
         self.selected_game_id = None
-        self._persist()
+        if not self._persist():
+            self.store["games"] = original_games
+            self.selected_game_id = game["id"]
+            self._refresh_all()
+            return
         self._refresh_all()
         self._set_status("Entrada removida. O executável foi mantido no disco.")
 
@@ -807,7 +877,9 @@ class MainWindow(QMainWindow):
             self._set_status("Essa fonte já está cadastrada.")
             return
         self.store["sources"].append({"name": repo["name"], "url": repo["url"]})
-        self._persist()
+        if not self._persist():
+            self.store["sources"].pop()
+            return
         self._refresh_catalog_controls()
         self.source_combo.setCurrentIndex(self.source_combo.count() - 1)
         self.source_url.clear()
@@ -874,9 +946,15 @@ class MainWindow(QMainWindow):
         is_vkd3d = "vkd3d" in source_url.casefold()
         game = next(g for g in self.store["games"] if g["id"] == game_id)
         profile = game["profile"]
+        original_profile = profile.copy()
+        previous_game_id = self.selected_game_id
         profile.update({"layer": "VKD3D-Proton" if is_vkd3d else "DXVK", "release": release["tag"], "asset_name": asset["name"], "asset_url": asset["url"], "asset_sha256": asset.get("sha256"), "fork": not any(token in source_url.casefold() for token in ("doitsujin/dxvk", "hans Kristian".replace(" ", "")))})
         self.selected_game_id = game_id
-        self._persist()
+        if not self._persist():
+            game["profile"] = original_profile
+            self.selected_game_id = previous_game_id
+            self._refresh_all()
+            return
         self._refresh_all()
         self._set_status("Asset associado ao perfil. Nada foi baixado nem aplicado.")
         QMessageBox.information(self, "Asset associado", f"{asset['name']} foi associado ao perfil de {game['title']}. A aplicação exige uma ação separada e confirmação.")
@@ -887,7 +965,7 @@ class MainWindow(QMainWindow):
 
     def _apply_selected(self) -> None:
         game = self._selected_game()
-        if not game:
+        if not game or self._active_operation_game_id is not None:
             return
         profile = game["profile"]
         if not profile.get("asset_url"):
@@ -895,19 +973,25 @@ class MainWindow(QMainWindow):
             return
         if not self._confirm_risk("Aplicar o pacote selecionado", game):
             return
+        self._active_operation_game_id = game["id"]
+        self._render_selected_game()
         self._set_status("Baixando e validando pacote; não feche o launcher…")
         self._run_worker(lambda: core.apply_package(game["id"], Path(game["path"]), profile["asset_name"], profile["asset_url"], profile.get("asset_sha256"), profile["layer"], profile["architecture"], self.backup_root), self._installer_finished)
 
     def _restore_selected(self) -> None:
         game = self._selected_game()
-        if not game:
+        if not game or self._active_operation_game_id is not None:
             return
         if not self._confirm_risk("Restaurar o backup original", game):
             return
+        self._active_operation_game_id = game["id"]
+        self._render_selected_game()
         self._set_status("Restaurando arquivos originais e preservando conflitos…")
         self._run_worker(lambda: core.restore_package(game["id"], Path(game["path"]), self.backup_root), self._restore_finished)
 
     def _installer_finished(self, result, error) -> None:
+        self._active_operation_game_id = None
+        self._render_selected_game()
         if error:
             self._set_status(f"Aplicação não concluída: {error}", True)
             QMessageBox.critical(self, "Aplicação não concluída", str(error))
@@ -917,6 +1001,8 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "Pacote aplicado", f"{result}\n\nO jogo não foi iniciado automaticamente.")
 
     def _restore_finished(self, result, error) -> None:
+        self._active_operation_game_id = None
+        self._render_selected_game()
         if error:
             self._set_status(f"Restauração não concluída: {error}", True)
             QMessageBox.critical(self, "Restauração não concluída", str(error))
@@ -951,7 +1037,11 @@ class MainWindow(QMainWindow):
         self._set_status("Inventário do equipamento atualizado.")
 
     def closeEvent(self, event) -> None:
-        self._persist()
+        if not self._persist():
+            choice = QMessageBox.question(self, "Dados não salvos", "Não foi possível salvar os dados locais. Fechar mesmo assim e descartar as alterações recentes?", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            if choice != QMessageBox.StandardButton.Yes:
+                event.ignore()
+                return
         event.accept()
 
 
