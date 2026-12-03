@@ -16,10 +16,16 @@ This branch, `electron`, contains the Electron/Vite implementation source. The d
 
 ![VKxd Launcher Electron desktop showing the Brazilian Portuguese home screen, empty library, and manual add-game controls](docs/screenshots/vkxd-electron-home.png)
 
+## Release status
+
+The published stable release remains [Electron v0.2.0](https://github.com/katakishi0/launchek/releases/tag/electron-v0.2.0). The current branch includes newer interface refinements under Windows executable validation; they are not part of the existing release, and this update does not create or republish a release.
+
 ## Current scope
 
 - **Local library:** add a Windows executable using the native file picker, launch it, search the library, mark favorites, and review recent games and launch history. Removing a library record does not delete the executable.
 - **Empty by default:** no games, news, or hardware metrics are fabricated or inserted automatically.
+- **Persistent appearance:** choose Azul noturno, Violeta, or Esmeralda. Scrollbar chrome is hidden while wheel, touch, keyboard, and programmatic scrolling remain available; decorative motion respects the operating-system reduced-motion preference.
+- **Accessible fork dialog:** register a public repository with keyboard-operable focus management. Editing the URL or changing the DXVK/VKD3D-Proton type does not dismiss the dialog.
 - **Per-game DXVK configuration:** edit an optional free-text `dxvk.conf`. It starts empty and is stored in launcher data. When explicitly enabled, the launcher points that game's process to the file with `DXVK_CONFIG_FILE`; it does not install DXVK or modify the game directory.
 - **Release catalog:** query public GitHub or GitLab releases and add public repositories. The Electron variant displays release information but does not download or install graphics-layer files.
 - **Hardware information:** show data returned by the local system-information provider; values may be unavailable depending on Windows and the installed driver.
@@ -60,7 +66,7 @@ Build the Windows x64 NSIS installer with:
 pnpm desktop:build:win
 ```
 
-The installer is written under `release/`. The GitHub Actions workflow also builds the packaged Windows app, exercises its renderer and desktop bridge in a smoke check, and uploads the installer and portable ZIP as workflow artifacts. Workflow artifacts are temporary (30-day retention), not permanent releases. There is no unit-test script in this branch; the smoke check does not test every UI action, game launch, live update availability, or Windows-specific behavior across all hardware.
+The installer is written under `release/`. The GitHub Actions workflow builds the Windows app and runs `VKxd Launcher.exe --smoke` against the packaged executable, not a Vite server. The smoke exercises the empty library, navigation, desktop bridge, persistent palette rendering, fork-dialog input and close paths, focus/ARIA behavior, reduced motion, real scrolling with hidden scrollbars, and responsive layouts at seven widths around the breakpoints. It then uploads the installer and portable ZIP as temporary (30-day retention) workflow artifacts, not permanent releases. There is no unit-test script in this branch; the smoke does not launch a real game or prove compatibility across all Windows hardware.
 
 ## Important limits and safety
 

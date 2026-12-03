@@ -9,6 +9,7 @@ const packageJson = createRequire(__filename)('../package.json');
 
 const isDev = process.argv.includes('--dev');
 const isSmoke = process.argv.includes('--smoke');
+if (isSmoke) app.commandLine.appendSwitch('force-prefers-reduced-motion', 'reduce');
 const storePath = () => path.join(app.getPath('userData'), 'library.json');
 let mainWindow;
 const isSafeGameId = (value) => typeof value === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(value);
@@ -240,23 +241,121 @@ function createWindow() {
 }
 
 async function smokeRenderer(windowInstance) {
+  windowInstance.setSize(680, 640);
   const deadline = Date.now() + 20000;
   let lastState = 'renderer has not returned a DOM state';
   while (Date.now() < deadline) {
     if (windowInstance.isDestroyed()) break;
     try {
       const state = await windowInstance.webContents.executeJavaScript(`(async () => {
+        const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
         const root = document.querySelector('#app');
         const hero = document.querySelector('.hero');
         const heading = hero?.querySelector('h1');
+        const initialHeading = heading?.innerText || heading?.textContent || '';
+        const initialEmptyText = document.querySelector('.empty-state')?.textContent || '';
         const heroBackground = hero ? getComputedStyle(hero).backgroundImage : 'none';
+        const emptyPages = await (async () => {
+          const result = {};
+          for (const page of ['games','library','favorites','history','downloads','system','settings','about']) {
+            document.querySelector('[data-nav="' + page + '"]')?.click();
+            await wait(25);
+            result[page] = document.querySelector('.main-scroll')?.innerText || '';
+          }
+          return result;
+        })();
+        const themes = await (async () => {
+          const result = {};
+          document.querySelector('[data-nav="settings"]')?.click();
+          for (const theme of ['violet','emerald','blue']) {
+            const select = document.querySelector('[data-field="theme"]');
+            if (!select) { result[theme] = false; continue; }
+            select.value = theme;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+            await wait(0);
+            const expectedAccent = { blue: '#0866c1', violet: '#7042c7', emerald: '#0a785f' }[theme];
+            result[theme] = document.documentElement.dataset.theme === theme &&
+              JSON.parse(localStorage.getItem('vkxd-launcher-state') || '{}').theme === theme &&
+              getComputedStyle(document.documentElement).getPropertyValue('--accent-start').trim().toLowerCase() === expectedAccent;
+          }
+          return result;
+        })();
+        const modalChecks = await (async () => {
+          const checks = {};
+          document.querySelector('[data-nav="downloads"]')?.click();
+          document.querySelector('[data-action="add-fork"]')?.click();
+          await wait(0);
+          const dialog = document.querySelector('[role="dialog"]');
+          const kind = document.querySelector('#forkKind');
+          const url = document.querySelector('#forkUrl');
+          if (!kind || !url || !dialog) return { opened: false };
+          const labelledBy = dialog.getAttribute('aria-labelledby');
+          const describedBy = dialog.getAttribute('aria-describedby');
+          checks.accessibleNameAndDescription = dialog.getAttribute('aria-modal') === 'true' &&
+            Boolean(labelledBy && document.getElementById(labelledBy)?.textContent.trim()) &&
+            Boolean(describedBy && document.getElementById(describedBy)?.textContent.trim());
+          checks.initialFocus = document.activeElement === kind;
+          const focusable = [...dialog.querySelectorAll('button,input,select,[href],[tabindex]:not([tabindex="-1"])')].filter(item => !item.disabled);
+          focusable.at(-1)?.focus();
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+          checks.tabWraps = document.activeElement === focusable[0];
+          focusable[0]?.focus();
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+          checks.shiftTabWraps = document.activeElement === focusable.at(-1);
+          kind.value = 'vkd3d';
+          kind.dispatchEvent(new Event('change', { bubbles: true }));
+          url.value = 'https://github.com/example/dxvk-test';
+          url.dispatchEvent(new Event('input', { bubbles: true }));
+          checks.remainsOpenWhileEditing = Boolean(document.querySelector('.modal')) &&
+            kind.value === 'vkd3d' && url.value === 'https://github.com/example/dxvk-test';
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          checks.escapeCloses = !document.querySelector('.modal');
+          checks.restoresFocus = document.activeElement === document.querySelector('[data-action="add-fork"]');
+          document.querySelector('[data-action="add-fork"]')?.click();
+          document.querySelector('[data-action="close-modal"]')?.click();
+          checks.closeButtonCloses = !document.querySelector('.modal');
+          document.querySelector('[data-action="add-fork"]')?.click();
+          document.querySelector('.modal-actions [data-action="close-modal"]')?.click();
+          checks.cancelCloses = !document.querySelector('.modal');
+          document.querySelector('[data-action="add-fork"]')?.click();
+          document.querySelector('[data-modal-backdrop]')?.click();
+          checks.backdropCloses = !document.querySelector('.modal');
+          return checks;
+        })();
+        document.querySelector('[data-nav="home"]')?.click();
+        await wait(25);
+        const nav = document.querySelector('.nav-list');
+        const webkitScrollbarHidden = getComputedStyle(document.documentElement, '::-webkit-scrollbar').display === 'none';
+        const scrollbarsHidden = getComputedStyle(document.documentElement).scrollbarWidth === 'none' &&
+          getComputedStyle(document.body).scrollbarWidth === 'none' && webkitScrollbarHidden;
+        const maxScroll = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+        window.scrollTo(0, Math.max(0, Math.min(120, maxScroll)));
+        await wait(10);
+        const scrollWorks = maxScroll > 0 && window.scrollY > 0;
+        window.scrollTo(0, 0);
+        const responsive = {
+          width: innerWidth,
+          noHorizontalOverflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+          navFits: Boolean(nav && nav.scrollWidth <= nav.clientWidth + 1),
+          visibleNavItems: [...document.querySelectorAll('.nav-item')].filter(item => getComputedStyle(item).display !== 'none' && item.getBoundingClientRect().width > 0).length,
+          scrollbarsHidden,
+          webkitScrollbarHidden,
+          verticalContentScrollable: maxScroll > 0,
+          scrollWorks,
+        };
+        const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches &&
+          getComputedStyle(document.querySelector('.hero-symbol')).animationName === 'none';
         return {
           title: document.title,
           rootChildren: root?.children.length || 0,
-          heading: heading?.innerText || heading?.textContent || '',
+          heading: initialHeading,
           navigationItems: document.querySelectorAll('.nav-item').length,
-          emptyText: document.querySelector('.empty-state')?.textContent || '',
-          emptyPages: await (async () => { const result = {}; for (const page of ['games','library','favorites','history','downloads','system','settings','about']) { document.querySelector('[data-nav="' + page + '"]')?.click(); await new Promise(r => setTimeout(r, 25)); result[page] = document.querySelector('.main-scroll')?.innerText || ''; } document.querySelector('[data-nav="home"]')?.click(); return result; })(),
+          emptyText: initialEmptyText,
+          emptyPages,
+          themes,
+          modalChecks,
+          responsive,
+          reducedMotion,
           desktopBridge: window.vkxdDesktop?.isDesktop === true,
           safeBridgeMethods: ['listGames','addGame','removeGame','launchGame','readDxvkConfig','writeDxvkConfig','checkUpdate','fetchReleases','readHardware'].every(name => typeof window.vkxdDesktop?.[name] === 'function'),
           stylesheetCount: document.styleSheets.length,
@@ -270,21 +369,57 @@ async function smokeRenderer(windowInstance) {
         state.heading.includes('Seus jogos') &&
         state.emptyText.includes('Sua biblioteca está vazia') &&
         state.navigationItems === 9 &&
-        Object.entries(state.emptyPages).every(([page, text]) => page === 'about' ? text.includes('VKxd Launcher') : page === 'settings' ? text.includes('Adicione um jogo') : page === 'downloads' ? text.includes('Catálogo DXVK / VKD3D-Proton') : page === 'system' ? text.includes('Meu sistema') && (text.includes('Hardware detectado') || text.includes('Informações do sistema indisponíveis')) : text.includes('Nada por aqui ainda')) &&
+        Object.entries(state.emptyPages).every(([page, text]) =>
+          page === 'about' ? text.includes('VKxd Launcher') :
+          page === 'settings' ? text.includes('Adicione um jogo') && text.includes('Temas do aplicativo') :
+          page === 'downloads' ? text.includes('Catálogo DXVK / VKD3D-Proton') :
+          page === 'system' ? text.includes('Meu sistema') && (text.includes('Hardware detectado') || text.includes('Informações do sistema indisponíveis')) :
+          text.includes('Nada por aqui ainda')) &&
+        Object.values(state.themes).every(Boolean) &&
+        state.modalChecks.accessibleNameAndDescription && state.modalChecks.initialFocus &&
+        state.modalChecks.tabWraps && state.modalChecks.shiftTabWraps && state.modalChecks.remainsOpenWhileEditing &&
+        state.modalChecks.escapeCloses && state.modalChecks.restoresFocus && state.modalChecks.closeButtonCloses &&
+        state.modalChecks.cancelCloses && state.modalChecks.backdropCloses &&
+        state.responsive.width <= 720 && state.responsive.noHorizontalOverflow && state.responsive.navFits &&
+        state.responsive.visibleNavItems === 9 && state.responsive.scrollbarsHidden &&
+        state.responsive.verticalContentScrollable && state.responsive.scrollWorks && state.reducedMotion &&
         state.desktopBridge && state.safeBridgeMethods &&
-        state.stylesheetCount > 0 &&
-        state.heroBackground !== 'none'
+        state.stylesheetCount > 0 && state.heroBackground !== 'none'
       ) {
-        console.log(`SMOKE_OK ${lastState}`);
-        app.exit(0);
-        return;
+        const responsiveBreakpoints = [];
+        for (const [width, height] of [[680, 640], [720, 640], [721, 640], [1020, 640], [1021, 680], [1280, 720], [1281, 900]]) {
+          windowInstance.setSize(width, height);
+          await new Promise((resolve) => setTimeout(resolve, 75));
+          const viewport = await windowInstance.webContents.executeJavaScript(`(() => {
+            const nav = document.querySelector('.nav-list');
+            const items = [...document.querySelectorAll('.nav-item')];
+            return {
+              width: innerWidth,
+              requestedWidth: ${width},
+              noHorizontalOverflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+              navFits: Boolean(nav && nav.scrollWidth <= nav.clientWidth + 1),
+              visibleNavItems: items.filter(item => getComputedStyle(item).display !== 'none' && item.getBoundingClientRect().width > 0).length,
+              labelsAndAria: items.every(item => item.getAttribute('aria-label') && item.querySelector('span')?.textContent.trim()),
+            };
+          })()`);
+          responsiveBreakpoints.push(viewport);
+        }
+        state.responsiveBreakpoints = responsiveBreakpoints;
+        if (responsiveBreakpoints.every(viewport => viewport.width === viewport.requestedWidth && viewport.noHorizontalOverflow && viewport.navFits && viewport.visibleNavItems === 9 && viewport.labelsAndAria)) {
+          lastState = JSON.stringify(state);
+          console.log(`SMOKE_OK ${lastState}`);
+          app.exit(0);
+          return;
+        }
+        lastState = JSON.stringify({ state, responsiveBreakpoints });
+        windowInstance.setSize(680, 640);
       }
     } catch (error) {
       lastState = error?.message || String(error);
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  const message = `Launcher dashboard did not render before timeout: ${lastState}`;
+  const message = `Packaged Electron EXE failed UI smoke before timeout: ${lastState}`;
   logDesktop(message);
   console.error(`SMOKE_FAILED ${message}`);
   app.exit(1);

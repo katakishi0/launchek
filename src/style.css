@@ -50,3 +50,37 @@ body{width:100%;max-width:100%;overflow-x:hidden;scrollbar-color:#243a56 #080d18
 *::-webkit-scrollbar-thumb{background:#243a56;border:2px solid #080d18;border-radius:8px}
 *::-webkit-scrollbar-thumb:hover{background:#168cff}
 *::-webkit-scrollbar-corner{background:#080d18}
+
+/* Motion is reserved for the requested brand mark; state rerenders do not replay page/card entrances. */
+.button-primary,.button-outline,.button-glass,.icon-button,.nav-item{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,color .18s ease,transform .18s ease}
+.hero-symbol{transform-origin:50% 50%;animation:emblem-arrive .52s cubic-bezier(.23,1,.32,1) both,emblem-rotate 6s cubic-bezier(.77,0,.175,1) .52s infinite}
+.hero-ring{animation:radar-breathe 7s ease-in-out .5s infinite alternate}
+@keyframes emblem-arrive{from{opacity:.65;transform:rotate(-24deg) scale(.9)}to{opacity:1;transform:rotate(0) scale(1)}}
+@keyframes emblem-rotate{0%,100%{transform:rotate(-5deg) translateY(0)}25%{transform:rotate(0) translateY(-2px)}50%{transform:rotate(5deg) translateY(0)}75%{transform:rotate(0) translateY(2px)}}
+@keyframes radar-breathe{from{transform:scale(.99);opacity:.78}to{transform:scale(1.015);opacity:1}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important}.hero-symbol,.hero-ring,.toast{animation:none!important}}
+@media(hover:none),(pointer:coarse){.button-primary:hover,.button-outline:hover,.button-glass:hover,.icon-button:hover,.nav-item:hover{transform:none}}
+
+/* User-selectable accents; the layout and readable dark surfaces remain consistent. */
+:root{--accent-start:#0866c1;--accent-end:#1155d8;--accent-ink:#76e8ff;--accent-soft:rgba(8,129,255,.25);--accent-border:rgba(54,184,255,.34);--accent-glow:rgba(0,121,255,.12)}
+:root[data-theme="violet"]{--accent-start:#7042c7;--accent-end:#5633b6;--accent-ink:#d6c5ff;--accent-soft:rgba(132,86,255,.24);--accent-border:rgba(174,143,255,.42);--accent-glow:rgba(130,74,255,.16)}
+:root[data-theme="emerald"]{--accent-start:#0a785f;--accent-end:#0b6875;--accent-ink:#9fffe0;--accent-soft:rgba(8,184,148,.22);--accent-border:rgba(88,226,187,.42);--accent-glow:rgba(8,184,148,.15)}
+.button-primary{background:linear-gradient(110deg,var(--accent-start),var(--accent-end));border-color:var(--accent-border)}
+.nav-item.active{background:linear-gradient(100deg,var(--accent-soft),rgba(12,89,178,.1));border-color:var(--accent-border);box-shadow:inset 2px 0 var(--accent-ink),0 0 20px var(--accent-glow)}
+.nav-item.active .icon,.hero h1 em,.hero-symbol span,.text-link,.about-sources>a{color:var(--accent-ink)}
+.hero-ring{border-color:var(--accent-border);box-shadow:0 0 75px var(--accent-glow),inset 0 0 75px var(--accent-glow)}
+/* Hide scrollbar chrome without disabling wheel, touch, keyboard, or programmatic scrolling. */
+html,body,*{scrollbar-width:none;-ms-overflow-style:none}
+*::-webkit-scrollbar{display:none;width:0;height:0}
+.appearance-panel{padding:16px;margin-bottom:15px}
+.appearance-panel h2{font:600 16px 'Space Grotesk',sans-serif;margin:7px 0}
+.appearance-panel>p{margin:0 0 12px;color:#94a6bf;font-size:10px;line-height:1.5}
+.appearance-panel .field-label{max-width:460px}
+.theme-swatches{display:flex;gap:8px;margin-top:12px}
+.theme-swatches span{width:25px;height:8px;border-radius:8px;background:linear-gradient(90deg,#087eff,#48e7ff)}
+.theme-swatches .swatch-violet{background:linear-gradient(90deg,#9566ff,#d6c5ff)}
+.theme-swatches .swatch-emerald{background:linear-gradient(90deg,#08b894,#9fffe0)}
+@media(max-width:720px){.appearance-panel{padding:13px}.appearance-panel .field-label{max-width:none}}
+@media(max-height:650px) and (min-width:721px){.sidebar{padding-top:17px}.sidebar-top{padding-bottom:20px}.nav-list{gap:3px}.nav-item{height:40px}.topbar{height:60px}.hero{height:min(280px,40vh)}}
+.sidebar-note i,.online-status i{display:none}
+@media(max-width:720px){.nav-list{gap:0;padding:0 3px;overflow:hidden}.nav-item,.nav-item:nth-child(n){width:auto;min-width:0;max-width:none;flex:1;gap:2px;padding:0 1px;font-size:clamp(6px,1.65vw,8px)}.nav-item span:not(.nav-count){display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:inherit}.nav-item .icon{width:17px;height:17px}}
