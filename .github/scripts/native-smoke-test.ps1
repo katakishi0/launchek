@@ -67,11 +67,26 @@ try {
                         if (-not [string]::IsNullOrWhiteSpace($ScreenshotPath)) {
                             try {
                                 Add-Type -AssemblyName System.Drawing
-                                $bounds = $root.Current.BoundingRectangle
-                                $left = [int][Math]::Floor($bounds.Left)
-                                $top = [int][Math]::Floor($bounds.Top)
-                                $width = [int][Math]::Ceiling($bounds.Width)
-                                $height = [int][Math]::Ceiling($bounds.Height)
+                                Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class VKxdWindowCapture {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr handle, int command);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr handle);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr handle, out RECT rectangle);
+}
+'@
+                                [VKxdWindowCapture]::ShowWindow($process.MainWindowHandle, 3) | Out-Null
+                                [VKxdWindowCapture]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+                                Start-Sleep -Milliseconds 500
+                                $windowRect = [VKxdWindowCapture+RECT]::new()
+                                if (-not [VKxdWindowCapture]::GetWindowRect($process.MainWindowHandle, [ref]$windowRect)) { throw 'Could not read the launcher window bounds.' }
+                                $left = $windowRect.Left
+                                $top = $windowRect.Top
+                                $width = $windowRect.Right - $windowRect.Left
+                                $height = $windowRect.Bottom - $windowRect.Top
                                 if ($width -le 0 -or $height -le 0) { throw 'The launcher window has no capturable bounds.' }
                                 $outputPath = [System.IO.Path]::GetFullPath($ScreenshotPath)
                                 [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($outputPath)) | Out-Null
