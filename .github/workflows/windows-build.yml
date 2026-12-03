@@ -2,7 +2,7 @@ name: Build VKxd Launcher for Windows
 
 on:
   push:
-    branches: [main]
+    branches: [main, electron]
   workflow_dispatch:
 
 permissions:
