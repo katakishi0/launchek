@@ -16,6 +16,8 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 APP_NAME = "VKxd Launcher"
+APP_VERSION = "native-python-beta.1"
+UPDATE_API_URL = "https://api.github.com/repos/katakishi0/launchek/releases"
 MAX_ARCHIVE_BYTES = 250 * 1024 * 1024
 MAX_DLL_BYTES = 128 * 1024 * 1024
 MAX_ARCHIVE_ENTRIES = 50_000
@@ -94,6 +96,7 @@ def load_store(path: Path) -> dict[str, Any]:
                     "async_option": bool(profile.get("async_option", False)),
                     "state_cache": bool(profile.get("state_cache", True)),
                     "vkd3d_config": str(profile.get("vkd3d_config", "")),
+                    "dxvk_conf": str(profile.get("dxvk_conf", "")),
                 },
             }
         )
@@ -115,6 +118,52 @@ def save_store(path: Path, store: dict[str, Any]) -> None:
             os.unlink(temp_name)
         except FileNotFoundError:
             pass
+
+
+def check_for_updates(current_version: str = APP_VERSION) -> dict[str, Any]:
+    """Return the newest native-python beta release without downloading assets."""
+    with _open_url(UPDATE_API_URL, timeout=12) as response:
+        if response.status != 200:
+            raise RuntimeError(f"API respondeu HTTP {response.status}.")
+        payload = json.loads(response.read(4 * 1024 * 1024))
+    if not isinstance(payload, list):
+        raise ValueError("Resposta de releases inválida.")
+    candidates = []
+    for release in payload:
+        if not isinstance(release, dict):
+            continue
+        tag, url = release.get("tag_name"), release.get("html_url")
+        if not isinstance(tag, str) or not re.fullmatch(r"native-python-beta\.\d+", tag):
+            continue
+        try:
+            validate_https_url(url)
+        except (ValueError, TypeError):
+            continue
+        candidates.append((int(tag.rsplit(".", 1)[1]), tag, url))
+    if not candidates:
+        return {"current": current_version, "latest": None, "url": None, "update_available": False}
+    latest_number, tag, url = max(candidates)
+    current_match = re.fullmatch(r"native-python-beta\.(\d+)", str(current_version))
+    current_number = int(current_match.group(1)) if current_match else -1
+    return {
+        "current": current_version,
+        "latest": tag,
+        "url": url,
+        "update_available": latest_number > current_number,
+    }
+
+
+def dxvk_config_path(data_dir: Path, game_id: str) -> Path:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", game_id):
+        raise ValueError("Identificador de jogo inválido.")
+    return data_dir / "dxvk-configs" / f"{game_id}.conf"
+
+
+def write_dxvk_config(data_dir: Path, game_id: str, content: str) -> Path:
+    """Write user-authored DXVK config only under launcher data, never game files."""
+    path = dxvk_config_path(data_dir, game_id)
+    _atomic_write(path, content.encode("utf-8"))
+    return path
 
 
 def normalize_cpu_vendor(vendor_id: str, model: str) -> str:

@@ -8,6 +8,8 @@ The `native-python` branch contains a Windows desktop launcher implemented with 
 - Empty-by-default library with explicit executable selection. Removing a game record only removes the launcher entry; it does not delete the executable.
 - Local JSON state, favorites, launch history, and profile metadata.
 - Release metadata lookup from public GitHub/GitLab repositories. HTTPS URLs and redirects are restricted to the allowlist; downloads and archive contents have explicit byte, entry-count, and decompression limits.
+- Optional per-game `dxvk.conf` editor. User-authored text is stored under launcher data and passed to DXVK through `DXVK_CONFIG_FILE` only for a DXVK game; the launcher never writes the file into the game directory or installs DXVK.
+- Automatic startup and manual checks for public `native-python-beta.*` GitHub releases. The app links to the official release page for manual downloads and never installs updates automatically.
 - Optional package application/restoration for DXVK and VKD3D-Proton. The executable's PE architecture is checked before download; DLL names are allowlisted per layer; an available published SHA-256 is verified; original files are backed up; the installed file hashes are tracked; and restoration preserves files that changed after installation.
 - Hardware display avoids inventing VRAM and omits integrated graphics only when a discrete adapter is recognized. Codename identification is deliberately limited. Recommendations are heuristics, not hardware compatibility checks.
 

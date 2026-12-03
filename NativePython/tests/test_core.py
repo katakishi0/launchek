@@ -32,6 +32,38 @@ class CoreTests(unittest.TestCase):
             self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["games"][0]["title"], "Ação")
             self.assertEqual(list(path.parent.glob("*.tmp")), [])
 
+    def test_dxvk_config_is_written_atomically_under_launcher_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            content = "# comentário\ndxgi.maxFrameRate = 60\n"
+            path = core.write_dxvk_config(root, "game-123", content)
+            self.assertEqual(path, root / "dxvk-configs" / "game-123.conf")
+            self.assertEqual(path.read_text(encoding="utf-8"), content)
+            self.assertEqual(list(path.parent.glob("*.tmp")), [])
+
+    def test_dxvk_config_rejects_path_traversal_game_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError):
+                core.write_dxvk_config(Path(directory), "../outside", "dxgi.maxFrameRate = 60")
+
+    def test_update_check_compares_beta_numbers_instead_of_string_equality(self):
+        payload = json.dumps([{
+            "tag_name": "native-python-beta.2",
+            "html_url": "https://github.com/katakishi0/launchek/releases/tag/native-python-beta.2",
+        }]).encode("utf-8")
+        response = io.BytesIO(payload)
+        response.status = 200
+        with patch.object(core, "_open_url", return_value=response):
+            self.assertFalse(core.check_for_updates("native-python-beta.3")["update_available"])
+        payload = json.dumps([{
+            "tag_name": "native-python-beta.3",
+            "html_url": "https://github.com/katakishi0/launchek/releases/tag/native-python-beta.3",
+        }]).encode("utf-8")
+        response = io.BytesIO(payload)
+        response.status = 200
+        with patch.object(core, "_open_url", return_value=response):
+            self.assertTrue(core.check_for_updates("native-python-beta.2")["update_available"])
+
     def test_favorites_history_search_and_sorting(self):
         games = [
             {"id": "b", "title": "Bravo", "path": "D:/Games/Bravo.exe", "favorite": False, "added_at": "2", "last_played": "2026-01-02T10:00:00+00:00"},

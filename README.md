@@ -9,6 +9,8 @@ A native desktop launcher for Windows, implemented in Python with PySide6 Widget
 - Brazilian Portuguese desktop UI with home, manually managed library, favorites, history, game profiles, release catalog, hardware information, and safety notes.
 - The library starts empty. Users select executable files explicitly; removing a library record does not delete the game executable.
 - Public release metadata lookup for GitHub and GitLab projects, with constrained HTTPS hosts and archive handling.
+- Optional per-game `dxvk.conf` editor. The file is stored under launcher data and passed to DXVK through `DXVK_CONFIG_FILE` only for DXVK profiles; no game-directory config is overwritten and no layer is installed.
+- Automatic-on-start and manual checks for public `native-python-beta.*` GitHub releases. The app links to real releases for manual download and never updates silently.
 - Optional DXVK and VKD3D-Proton package operations are explicitly separate from game launching. Applying and restoring are separate, confirmed actions; the application validates the PE architecture, keeps per-game backups and hashes, and preserves files changed by another installer as conflicts.
 - Hardware recommendations are heuristics, not compatibility, performance, stability, or Vulkan/ICD guarantees. VRAM is not invented. An integrated GPU is omitted only when a discrete GPU is recognized.
 

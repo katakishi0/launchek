@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QPlainTextEdit,
     QScrollArea,
     QSizePolicy,
     QSpacerItem,
@@ -48,9 +49,15 @@ class Worker(QRunnable):
 
     def run(self) -> None:
         try:
-            self.signals.finished.emit(self.task_id, self.fn(), None)
+            result, error = self.fn(), None
         except Exception as exc:  # surfaced in the status area, not swallowed
-            self.signals.finished.emit(self.task_id, None, exc)
+            result, error = None, exc
+        try:
+            self.signals.finished.emit(self.task_id, result, error)
+        except RuntimeError:
+            # The window may close while a network operation is still running.
+            # Its Qt signal object is then gone, so there is no receiver to notify.
+            pass
 
 
 class BrandMark(QWidget):
@@ -105,6 +112,7 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._apply_theme()
         self._refresh_all()
+        self._check_updates(silent=True)
 
     def _build_ui(self) -> None:
         root = QWidget()
@@ -210,8 +218,8 @@ class MainWindow(QMainWindow):
             #navButton:hover, #navButton[active="true"] { color: #ffffff; background: #16283c; }
             #sideNotice { color: #a9b9c9; font-size: 10px; padding: 10px; border: 1px solid #263347; border-radius: 8px; background: #101c2b; }
             #statusBar { color: #9db0c5; background: #0a111d; border-top: 1px solid #1b2a3b; padding: 7px 16px; font-size: 10px; }
-            QLineEdit, QComboBox, QListWidget { background: #101c2b; border: 1px solid #2a3d53; border-radius: 7px; padding: 9px; selection-background-color: #174968; }
-            QLineEdit:focus, QComboBox:focus { border-color: #37bee8; }
+            QLineEdit, QComboBox, QListWidget, QPlainTextEdit { background: #101c2b; border: 1px solid #2a3d53; border-radius: 7px; padding: 9px; selection-background-color: #174968; }
+            QLineEdit:focus, QComboBox:focus, QPlainTextEdit:focus { border-color: #37bee8; }
             QPushButton { background: #19283a; border: 1px solid #30445a; border-radius: 7px; padding: 9px 12px; color: #e9f4fc; }
             QPushButton:hover { background: #20374b; border-color: #47bfe5; }
             QPushButton#primaryButton { background: #1683a8; border-color: #35bde5; color: white; font-weight: 700; }
@@ -245,21 +253,21 @@ class MainWindow(QMainWindow):
         page = QWidget()
         page.setObjectName("homePage")
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(24, 22, 24, 22)
-        layout.setSpacing(16)
+        layout.setContentsMargins(18, 8, 18, 8)
+        layout.setSpacing(10)
         eyebrow = PlainTextLabel("PAINEL DO SEU PC")
         eyebrow.setObjectName("eyebrowAccent")
         layout.addWidget(eyebrow)
         hero = QFrame()
         hero.setObjectName("hero")
         hero_box = QVBoxLayout(hero)
-        hero_box.setContentsMargins(23, 20, 23, 20)
-        hero_box.setSpacing(9)
+        hero_box.setContentsMargins(20, 15, 20, 15)
+        hero_box.setSpacing(7)
         banner = PlainTextLabel("VKXD  ·  BIBLIOTECA LOCAL")
         banner.setObjectName("eyebrowAccent")
         hero_box.addWidget(banner)
         statement = PlainTextLabel("SEUS JOGOS.\nSEU PERFIL.")
-        statement.setStyleSheet("font-size: 30px; font-weight: 800; letter-spacing: .4px;")
+        statement.setStyleSheet("font-size: 27px; font-weight: 800; letter-spacing: .4px;")
         hero_box.addWidget(statement)
         copy = PlainTextLabel("Adicione seus executáveis manualmente e organize preferências por jogo. Nada é escaneado sem sua ação.")
         copy.setObjectName("muted")
@@ -285,7 +293,7 @@ class MainWindow(QMainWindow):
             card = QFrame()
             card.setObjectName("panel")
             card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(16, 13, 16, 13)
+            card_layout.setContentsMargins(14, 9, 14, 9)
             value = PlainTextLabel("0")
             value.setObjectName("statValue")
             desc = PlainTextLabel(label)
@@ -299,8 +307,8 @@ class MainWindow(QMainWindow):
         self.recent_list.itemDoubleClicked.connect(lambda item: self._select_game(item.data(Qt.ItemDataRole.UserRole), "library"))
         recent_panel = self._panel(layout, "Acessados recentemente")
         layout.removeWidget(recent_panel)
-        recent_panel.layout().setContentsMargins(14, 13, 14, 13)
-        self.recent_list.setMinimumHeight(190)
+        recent_panel.layout().setContentsMargins(12, 10, 12, 10)
+        self.recent_list.setMinimumHeight(100)
         recent_panel.layout().addWidget(self.recent_list)
         content_row = QHBoxLayout()
         content_row.setSpacing(14)
@@ -308,12 +316,12 @@ class MainWindow(QMainWindow):
         quick_panel = QFrame()
         quick_panel.setObjectName("panel")
         quick_box = QVBoxLayout(quick_panel)
-        quick_box.setContentsMargins(15, 13, 15, 13)
-        quick_box.setSpacing(9)
+        quick_box.setContentsMargins(13, 10, 13, 10)
+        quick_box.setSpacing(6)
         quick_title = PlainTextLabel("Acesso rápido")
         quick_title.setStyleSheet("font-weight: 700; font-size: 14px;")
         quick_box.addWidget(quick_title)
-        quick_hint = PlainTextLabel("Sua biblioteca começa vazia. Nenhum jogo, capa ou notícia é incluído automaticamente.")
+        quick_hint = PlainTextLabel("Nada é adicionado automaticamente.")
         quick_hint.setObjectName("muted")
         quick_hint.setWordWrap(True)
         quick_box.addWidget(quick_hint)
@@ -321,7 +329,27 @@ class MainWindow(QMainWindow):
             action = QPushButton(text)
             action.clicked.connect(lambda _checked=False, page=target: self._set_page(page))
             quick_box.addWidget(action)
-        content_row.addWidget(quick_panel, 2)
+        right_column = QVBoxLayout()
+        right_column.setSpacing(12)
+        right_column.addWidget(quick_panel)
+        update_panel = QFrame()
+        update_panel.setObjectName("panel")
+        update_box = QVBoxLayout(update_panel)
+        update_box.setContentsMargins(13, 10, 13, 10)
+        update_box.setSpacing(6)
+        update_title = PlainTextLabel("Atualizações do launcher")
+        update_title.setStyleSheet("font-weight: 700; font-size: 14px;")
+        update_box.addWidget(update_title)
+        self.home_update_info = PlainTextLabel("Consulta as releases públicas do GitHub ao iniciar.")
+        self.home_update_info.setObjectName("muted")
+        self.home_update_info.setWordWrap(True)
+        update_box.addWidget(self.home_update_info)
+        update_action = QPushButton("Detalhes e releases")
+        update_action.clicked.connect(lambda: self._set_page("about"))
+        update_box.addWidget(update_action)
+        right_column.addWidget(update_panel)
+        right_column.addStretch(1)
+        content_row.addLayout(right_column, 2)
         layout.addLayout(content_row)
         layout.addStretch(1)
         scroll = QScrollArea()
@@ -489,6 +517,21 @@ class MainWindow(QMainWindow):
             link.clicked.connect(lambda _checked=False, target=url: QDesktopServices.openUrl(QUrl(target)))
             sources.layout().addWidget(link)
         layout.addWidget(sources)
+        updates = self._panel(layout, "Atualizações do canal Python")
+        self.update_info = PlainTextLabel(f"Versão local: {core.APP_VERSION}. A verificação consulta somente metadados públicos.")
+        self.update_info.setWordWrap(True)
+        updates.layout().addWidget(self.update_info)
+        update_actions = QHBoxLayout()
+        check_updates = QPushButton("Verificar atualizações")
+        check_updates.clicked.connect(lambda: self._check_updates(silent=False))
+        update_actions.addWidget(check_updates)
+        self.update_release_button = QPushButton("Abrir página da release")
+        self.update_release_button.setEnabled(False)
+        self.update_release_button.clicked.connect(self._open_update_release)
+        update_actions.addWidget(self.update_release_button)
+        update_actions.addStretch(1)
+        updates.layout().addLayout(update_actions)
+        layout.addWidget(updates)
         layout.addStretch(1)
         self._add_page("about", page)
 
@@ -728,13 +771,22 @@ class MainWindow(QMainWindow):
         box.addWidget(cache)
         box.addWidget(PlainTextLabel("VKD3D_CONFIG · opcional"))
         box.addWidget(vkd3d_config)
+        box.addWidget(PlainTextLabel("DXVK_CONFIG_FILE · dxvk.conf personalizado (opcional)"))
+        dxvk_conf = QPlainTextEdit(profile.get("dxvk_conf", ""))
+        dxvk_conf.setPlaceholderText("Deixe vazio para usar os padrões do DXVK.\nInsira somente opções documentadas para sua versão.")
+        dxvk_conf.setMinimumHeight(110)
+        box.addWidget(dxvk_conf)
+        dxvk_note = PlainTextLabel("O conteúdo é salvo nos dados do launcher e passado por DXVK_CONFIG_FILE ao iniciar com DXVK. O arquivo dxvk.conf do jogo nunca é lido nem alterado. Prefira manter vazio, salvo se precisar de uma opção documentada.")
+        dxvk_note.setObjectName("muted")
+        dxvk_note.setWordWrap(True)
+        box.addWidget(dxvk_note)
         asset = profile.get("asset_name")
         asset_note = PlainTextLabel(f"Pacote selecionado: {asset}" if asset else "Nenhum asset instalável associado. Consulte o Catálogo.")
         asset_note.setObjectName("muted")
         asset_note.setWordWrap(True)
         box.addWidget(asset_note)
         save = QPushButton("Salvar perfil deste jogo")
-        save.clicked.connect(lambda: self._save_profile(game, layer, arch, release, hud, async_box, cache, vkd3d_config))
+        save.clicked.connect(lambda: self._save_profile(game, layer, arch, release, hud, async_box, cache, vkd3d_config, dxvk_conf))
         box.addWidget(save)
         op_row = QHBoxLayout()
         apply = QPushButton("Aplicar pacote no jogo…")
@@ -752,19 +804,27 @@ class MainWindow(QMainWindow):
         warning.setWordWrap(True)
         warning.setStyleSheet("color: #edc777; font-size: 10px;")
         box.addWidget(warning)
-        for widget in (hud, async_box, cache, vkd3d_config):
+        for widget in (hud, async_box, cache):
             widget.setEnabled(layer.currentText() == "DXVK")
         vkd3d_config.setEnabled(layer.currentText() == "VKD3D-Proton")
-        layer.currentTextChanged.connect(lambda value: (hud.setEnabled(value == "DXVK"), async_box.setEnabled(value == "DXVK"), cache.setEnabled(value == "DXVK"), vkd3d_config.setEnabled(value == "VKD3D-Proton")))
+        dxvk_conf.setEnabled(layer.currentText() == "DXVK")
+        layer.currentTextChanged.connect(lambda value: (hud.setEnabled(value == "DXVK"), async_box.setEnabled(value == "DXVK"), cache.setEnabled(value == "DXVK"), vkd3d_config.setEnabled(value == "VKD3D-Proton"), dxvk_conf.setEnabled(value == "DXVK")))
         self.detail_layout.addWidget(card)
         self.detail_layout.addStretch(1)
 
-    def _save_profile(self, game, layer, arch, release, hud, async_box, cache, vkd3d_config) -> None:
+    def _save_profile(self, game, layer, arch, release, hud, async_box, cache, vkd3d_config, dxvk_conf) -> None:
         profile = game["profile"]
         original = profile.copy()
-        profile.update({"layer": layer.currentText(), "architecture": arch.currentText(), "release": release.text().strip() or "latest", "hud": hud.isChecked(), "async_option": async_box.isChecked(), "state_cache": cache.isChecked(), "vkd3d_config": vkd3d_config.text().strip()})
+        profile.update({"layer": layer.currentText(), "architecture": arch.currentText(), "release": release.text().strip() or "latest", "hud": hud.isChecked(), "async_option": async_box.isChecked(), "state_cache": cache.isChecked(), "vkd3d_config": vkd3d_config.text().strip(), "dxvk_conf": dxvk_conf.toPlainText()})
         if profile["layer"] == "VKD3D-Proton":
             profile["hud"], profile["async_option"] = False, False
+        try:
+            if profile.get("dxvk_conf", ""):
+                core.write_dxvk_config(self.data_dir, game["id"], profile["dxvk_conf"])
+        except (OSError, ValueError) as exc:
+            game["profile"] = original
+            QMessageBox.warning(self, "Configuração não salva", f"Não foi possível criar dxvk.conf nos dados do launcher:\n{exc}")
+            return
         if not self._persist():
             game["profile"] = original
             self._render_selected_game()
@@ -784,6 +844,13 @@ class MainWindow(QMainWindow):
         profile = game["profile"]
         if profile.get("layer") == "DXVK":
             env.pop("VKD3D_CONFIG", None)
+            env.pop("DXVK_CONFIG_FILE", None)
+            if profile.get("dxvk_conf", ""):
+                try:
+                    env["DXVK_CONFIG_FILE"] = str(core.write_dxvk_config(self.data_dir, game["id"], profile["dxvk_conf"]))
+                except (OSError, ValueError) as exc:
+                    QMessageBox.critical(self, "Falha na configuração DXVK", str(exc))
+                    return
             if profile.get("hud"):
                 env["DXVK_HUD"] = "fps,frametimes"
             else:
@@ -797,7 +864,7 @@ class MainWindow(QMainWindow):
             else:
                 env["DXVK_STATE_CACHE"] = "0"
         else:
-            for key in ("DXVK_HUD", "DXVK_ASYNC", "DXVK_STATE_CACHE"):
+            for key in ("DXVK_HUD", "DXVK_ASYNC", "DXVK_STATE_CACHE", "DXVK_CONFIG_FILE"):
                 env.pop(key, None)
             config = profile.get("vkd3d_config", "").strip()
             if config:
@@ -1014,6 +1081,40 @@ class MainWindow(QMainWindow):
         self._refresh_game_lists()
         QMessageBox.warning(self, "Resultado da restauração", f"{message}\n\n{details}")
 
+    def _check_updates(self, silent: bool = False) -> None:
+        if not hasattr(self, "update_info"):
+            return
+        checking = f"Versão local: {core.APP_VERSION}. Consultando releases…"
+        self.update_info.setText(checking)
+        self.home_update_info.setText("Consultando GitHub…")
+        self._set_status("Verificando atualizações do canal Python…")
+        def done(result, error):
+            if error:
+                message = "Não foi possível verificar atualizações. O launcher continua funcionando normalmente."
+                self.update_info.setText(message)
+                self.home_update_info.setText("GitHub indisponível no momento; você pode tentar novamente em Sobre e ajuda.")
+                self._set_status("Verificação de atualização indisponível; nenhum recurso foi bloqueado.", True)
+                return
+            self._update_release_url = result.get("url")
+            self.update_release_button.setEnabled(bool(self._update_release_url))
+            if not result.get("latest"):
+                message = f"Versão local: {core.APP_VERSION}. Nenhuma release nativa beta encontrada."
+                self.home_update_info.setText("Nenhuma release deste canal foi encontrada no GitHub.")
+            elif result["update_available"]:
+                message = f"Nova versão disponível: {result['latest']} (local: {core.APP_VERSION}). A atualização é manual; o launcher não baixa nem instala versões."
+                self.home_update_info.setText(f"Nova versão disponível: {result['latest']}. Consulte a release oficial.")
+            else:
+                message = f"Você está na versão mais recente encontrada: {core.APP_VERSION}."
+                self.home_update_info.setText(f"O canal está em dia ({core.APP_VERSION}).")
+            self.update_info.setText(message)
+            self._set_status("Verificação de releases concluída.")
+        self._run_worker(core.check_for_updates, done)
+
+    def _open_update_release(self) -> None:
+        url = getattr(self, "_update_release_url", None)
+        if url:
+            QDesktopServices.openUrl(QUrl(url))
+
     def _refresh_hardware(self) -> None:
         self.hardware_info.setText("Consultando informações locais do equipamento…")
         self._run_worker(core.collect_hardware, self._hardware_finished)
@@ -1038,6 +1139,14 @@ class MainWindow(QMainWindow):
         self._set_status("Inventário do equipamento atualizado.")
 
     def closeEvent(self, event) -> None:
+        if self._active_operation_game_id is not None:
+            QMessageBox.warning(
+                self,
+                "Operação em andamento",
+                "A aplicação ou restauração de arquivos ainda está em andamento. Aguarde a conclusão antes de fechar o launcher.",
+            )
+            event.ignore()
+            return
         if not self._persist():
             choice = QMessageBox.question(self, "Dados não salvos", "Não foi possível salvar os dados locais. Fechar mesmo assim e descartar as alterações recentes?", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
             if choice != QMessageBox.StandardButton.Yes:
