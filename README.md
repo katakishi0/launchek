@@ -10,7 +10,7 @@
 
 This branch, `electron`, contains the Electron/Vite implementation source. The interface is in Brazilian Portuguese. The library starts empty, and games are added manually by selecting a local Windows executable. The `main` branch is an overview of all variants; see the [`native-windows`](https://github.com/katakishi0/launchek/tree/native-windows) and [`native-python`](https://github.com/katakishi0/launchek/tree/native-python) branches for the native implementations.
 
-> **Artifact status:** the Windows workflow is configured to build an x64 NSIS installer, run its packaged-renderer smoke check, and upload the installer as a 30-day GitHub Actions artifact. This describes the workflow, not a successful run for this branch. The repository does not publish a permanent GitHub Release, and the installer is unsigned.
+> **Latest Windows validation:** [workflow run 47008156958](https://github.com/katakishi0/launchek/actions/runs/47008156958) for commit `90bb0075656232a9bf6b276019e5be2d20ce9a98` passed the Windows build, packaged-renderer smoke check, NSIS packaging, and artifact upload. The artifact is available until 2027-01-02 01:03 UTC. It is a CI installer, not a permanent GitHub Release, and it is unsigned.
 
 ## Features
 
