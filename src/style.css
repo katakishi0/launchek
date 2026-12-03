@@ -84,3 +84,6 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 @media(max-height:650px) and (min-width:721px){.sidebar{padding-top:17px}.sidebar-top{padding-bottom:20px}.nav-list{gap:3px}.nav-item{height:40px}.topbar{height:60px}.hero{height:min(280px,40vh)}}
 .sidebar-note i,.online-status i{display:none}
 @media(max-width:720px){.nav-list{gap:0;padding:0 3px;overflow:hidden}.nav-item,.nav-item:nth-child(n){width:auto;min-width:0;max-width:none;flex:1;gap:2px;padding:0 1px;font-size:clamp(6px,1.65vw,8px)}.nav-item span:not(.nav-count){display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:inherit}.nav-item .icon{width:17px;height:17px}}
+
+/* Keep nav hover motion from expanding horizontal layout measurements at compact desktop widths. */
+.nav-item:hover{transform:translateY(-1px)}
