@@ -95,7 +95,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(self.WINDOW_TITLE)
-        self.setMinimumSize(1040, 700)
+        self.setMinimumSize(960, 680)
         self.resize(1320, 850)
         self.data_dir = core.data_directory()
         self.store_path = self.data_dir / "library.json"
@@ -126,32 +126,32 @@ class MainWindow(QMainWindow):
         sidebar.setObjectName("sidebar")
         sidebar.setFixedWidth(220)
         side = QVBoxLayout(sidebar)
-        side.setContentsMargins(17, 19, 17, 16)
+        side.setContentsMargins(16, 23, 16, 16)
         side.setSpacing(7)
         brand_row = QHBoxLayout()
         brand_row.addWidget(BrandMark(42))
         brand_text = QVBoxLayout()
-        name = PlainTextLabel("VKxd Launcher")
+        name = PlainTextLabel("VKxd")
         name.setObjectName("brandName")
-        sub = PlainTextLabel("NATIVO · PYTHON")
+        sub = PlainTextLabel("LAUNCHER · PYTHON")
         sub.setObjectName("brandSub")
         brand_text.addWidget(name)
         brand_text.addWidget(sub)
         brand_row.addLayout(brand_text)
         side.addLayout(brand_row)
         side.addSpacing(22)
-        menu_label = PlainTextLabel("ESPAÇO DE JOGOS")
+        menu_label = PlainTextLabel("MENU")
         menu_label.setObjectName("eyebrow")
         side.addWidget(menu_label)
         self.nav_buttons: dict[str, QPushButton] = {}
         for key, label in [
             ("home", "⌂   Início"),
-            ("library", "▦   Minha biblioteca"),
+            ("library", "▦   Biblioteca"),
             ("favorites", "☆   Favoritos"),
             ("history", "◷   Histórico"),
-            ("catalog", "⌘   Catálogo"),
+            ("catalog", "▣   Catálogo DXVK"),
             ("system", "◉   Meu sistema"),
-            ("about", "ⓘ   Sobre e ajuda"),
+            ("about", "ⓘ   Sobre"),
         ]:
             button = QPushButton(label)
             button.setObjectName("navButton")
@@ -173,21 +173,22 @@ class MainWindow(QMainWindow):
         header = QFrame()
         header.setObjectName("topbar")
         header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(24, 16, 24, 16)
+        header_layout.setContentsMargins(26, 13, 26, 13)
         self.page_heading = PlainTextLabel("Início")
         self.page_heading.setObjectName("pageHeading")
         header_layout.addWidget(self.page_heading)
         header_layout.addStretch(1)
         self.search_box = QLineEdit()
-        self.search_box.setPlaceholderText("Buscar jogos por nome ou caminho…")
-        self.search_box.setFixedWidth(280)
+        self.search_box.setPlaceholderText("⌕   Buscar na sua biblioteca…")
+        self.search_box.setMinimumWidth(180)
+        self.search_box.setMaximumWidth(440)
         self.search_box.setClearButtonEnabled(True)
         self.search_box.textChanged.connect(self._refresh_game_lists)
-        header_layout.addWidget(self.search_box)
-        add_btn = QPushButton("＋  Adicionar jogo")
-        add_btn.setObjectName("primaryButton")
-        add_btn.clicked.connect(self._add_game)
-        header_layout.addWidget(add_btn)
+        header_layout.addWidget(self.search_box, 1)
+        self.top_add_btn = QPushButton("＋  Adicionar jogo")
+        self.top_add_btn.setObjectName("primaryButton")
+        self.top_add_btn.clicked.connect(self._add_game)
+        header_layout.addWidget(self.top_add_btn)
         right_layout.addWidget(header)
         self.stack = QStackedWidget()
         right_layout.addWidget(self.stack, 1)
@@ -204,36 +205,52 @@ class MainWindow(QMainWindow):
         self._build_about()
 
     def _apply_theme(self) -> None:
-            self.setStyleSheet("""
-            QMainWindow { background: #0b1320; }
-            QWidget { background: transparent; color: #eef5fc; font-family: 'Segoe UI'; font-size: 13px; }
-            QWidget#root, QWidget#homePage, QScrollArea#homeScroll { background: #0b1320; }
-            #sidebar { background: #0a111d; border-right: 1px solid #1b2a3b; }
-            #topbar { background: #0d1726; border-bottom: 1px solid #1b2a3b; }
-            #brandName { font-size: 17px; font-weight: 700; color: #ffffff; }
-            #brandSub, #eyebrow { color: #52c9ed; font-size: 9px; font-weight: 700; letter-spacing: 1.2px; }
+        self.setStyleSheet("""
+            QMainWindow { background: #080f1b; }
+            QWidget { background: transparent; color: #eef4fc; font-family: 'Segoe UI'; font-size: 13px; }
+            QWidget#root, QWidget#homePage, QScrollArea#homeScroll { background: #080f1b; }
+            #sidebar { background: #091321; border-right: 1px solid #1c2a3d; }
+            #topbar { background: #0a1220; border-bottom: 1px solid #1a2638; }
+            #brandName { font-size: 18px; font-weight: 750; color: #ffffff; }
+            #brandSub, #eyebrow { color: #889bb3; font-size: 9px; font-weight: 700; letter-spacing: 1.2px; }
             #eyebrow { margin: 3px 0 5px 5px; }
-            #pageHeading { font-size: 21px; font-weight: 700; }
-            #navButton { text-align: left; border: 0; border-radius: 8px; padding: 11px 10px; color: #b7c7d9; background: transparent; }
-            #navButton:hover, #navButton[active="true"] { color: #ffffff; background: #16283c; }
+            #pageHeading { font-size: 19px; font-weight: 700; }
+            #navButton { text-align: left; border: 0; border-radius: 9px; padding: 11px 10px; color: #aebdd0; background: transparent; }
+            #navButton:hover, #navButton[active="true"] { color: #f3f8ff; background: #10233a; border: 1px solid #1d4965; }
+            #navButton[active="true"] { border-left: 3px solid #27bbed; }
             #sideNotice { color: #a9b9c9; font-size: 10px; padding: 10px; border: 1px solid #263347; border-radius: 8px; background: #101c2b; }
-            #statusBar { color: #9db0c5; background: #0a111d; border-top: 1px solid #1b2a3b; padding: 7px 16px; font-size: 10px; }
-            QLineEdit, QComboBox, QListWidget, QPlainTextEdit { background: #101c2b; border: 1px solid #2a3d53; border-radius: 7px; padding: 9px; selection-background-color: #174968; }
+            #statusBar { color: #8294aa; background: #091321; border-top: 1px solid #1b2a3b; padding: 7px 16px; font-size: 10px; }
+            QLineEdit, QComboBox, QListWidget, QPlainTextEdit { background: #0d1828; border: 1px solid #26364b; border-radius: 9px; padding: 9px; selection-background-color: #174968; }
             QLineEdit:focus, QComboBox:focus, QPlainTextEdit:focus { border-color: #37bee8; }
-            QPushButton { background: #19283a; border: 1px solid #30445a; border-radius: 7px; padding: 9px 12px; color: #e9f4fc; }
+            QPushButton { background: #172438; border: 1px solid #2b3b52; border-radius: 9px; padding: 9px 12px; color: #e9f4fc; }
             QPushButton:hover { background: #20374b; border-color: #47bfe5; }
-            QPushButton#primaryButton { background: #1683a8; border-color: #35bde5; color: white; font-weight: 700; }
-            QPushButton#primaryButton:hover { background: #1a9ac2; }
+            QPushButton#primaryButton { background: #087df2; border-color: #2991ff; color: white; font-weight: 700; padding: 10px 17px; }
+            QPushButton#primaryButton:hover { background: #168cff; }
             QPushButton#dangerButton { color: #ffb6ba; border-color: #73414b; }
-            QFrame#panel, QFrame#hero { background: #111e2e; border: 1px solid #24364b; border-radius: 12px; }
-            QFrame#hero { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #10243a,stop:1 #13233d); border: 1px solid #2a526b; }
-            QLabel#muted { color: #a6b8ca; }
-            QLabel#eyebrowAccent { color: #53c7e8; font-size: 10px; font-weight: 700; letter-spacing: 1px; }
+            QFrame#panel, QFrame#hero { background: #101a2b; border: 1px solid #233149; border-radius: 14px; }
+            QFrame#hero { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #10223a,stop:.55 #0d1a2e,stop:1 #0c1728); border: 1px solid #233650; }
+            QFrame#heroArtwork { background: rgba(14, 34, 57, 90); border: 1px solid rgba(66, 191, 255, 65); border-radius: 95px; }
+            QFrame#heroRing { background: transparent; border: 1px solid rgba(66, 191, 255, 42); border-radius: 72px; }
+            QFrame#heroRingInner { background: rgba(10, 24, 42, 80); border: 1px solid rgba(66, 191, 255, 32); border-radius: 48px; }
+            QFrame#emptyLibrary { background: #0d1728; border: 1px dashed #263851; border-radius: 10px; }
+            QFrame#homeAside { background: #101a2b; border: 1px solid #233149; border-radius: 14px; }
+            QLabel#muted { color: #9eacc1; }
+            QLabel#eyebrowAccent { color: #55c8eb; font-size: 10px; font-weight: 700; letter-spacing: 1px; }
             QLabel#statValue { font-size: 24px; font-weight: 700; color: #ffffff; }
             QLabel#statLabel { color: #9eb2c6; font-size: 10px; }
             QCheckBox { spacing: 8px; color: #c5d5e4; }
             QCheckBox::indicator { width: 16px; height: 16px; }
-            QScrollArea { border: none; }
+            QScrollArea { border: none; background: transparent; }
+            QScrollBar:vertical { background: #091321; width: 10px; margin: 0; border: none; }
+            QScrollBar::handle:vertical { background: #243a56; min-height: 26px; border-radius: 4px; }
+            QScrollBar::handle:vertical:hover { background: #168cff; }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; border: none; background: transparent; }
+            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: #091321; }
+            QScrollBar:horizontal { background: #091321; height: 10px; margin: 0; border: none; }
+            QScrollBar::handle:horizontal { background: #243a56; min-width: 26px; border-radius: 4px; }
+            QScrollBar::handle:horizontal:hover { background: #168cff; }
+            QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; border: none; background: transparent; }
+            QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: #091321; }
         """)
 
     def _panel(self, layout: QVBoxLayout, title: str | None = None) -> QFrame:
@@ -253,105 +270,173 @@ class MainWindow(QMainWindow):
         page = QWidget()
         page.setObjectName("homePage")
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(18, 8, 18, 8)
-        layout.setSpacing(10)
-        eyebrow = PlainTextLabel("PAINEL DO SEU PC")
-        eyebrow.setObjectName("eyebrowAccent")
-        layout.addWidget(eyebrow)
+        layout.setContentsMargins(24, 15, 24, 14)
+        layout.setSpacing(11)
+
         hero = QFrame()
         hero.setObjectName("hero")
-        hero_box = QVBoxLayout(hero)
-        hero_box.setContentsMargins(20, 15, 20, 15)
-        hero_box.setSpacing(7)
-        banner = PlainTextLabel("VKXD  ·  BIBLIOTECA LOCAL")
+        hero.setMinimumHeight(270)
+        hero_box = QHBoxLayout(hero)
+        hero_box.setContentsMargins(30, 22, 28, 22)
+        hero_box.setSpacing(18)
+        hero_copy = QVBoxLayout()
+        hero_copy.setSpacing(6)
+        banner = PlainTextLabel("—   SUA BIBLIOTECA, NO SEU CONTROLE")
         banner.setObjectName("eyebrowAccent")
-        hero_box.addWidget(banner)
-        statement = PlainTextLabel("SEUS JOGOS.\nSEU PERFIL.")
-        statement.setStyleSheet("font-size: 27px; font-weight: 800; letter-spacing: .4px;")
-        hero_box.addWidget(statement)
-        copy = PlainTextLabel("Adicione seus executáveis manualmente e organize preferências por jogo. Nada é escaneado sem sua ação.")
+        hero_copy.addWidget(banner)
+        statement = PlainTextLabel("Seus jogos.\nSeu espaço.")
+        statement.setStyleSheet("font-size: 32px; font-weight: 800; line-height: 1.1;")
+        hero_copy.addWidget(statement)
+        copy = PlainTextLabel("Adicione os executáveis que você escolher e mantenha sua biblioteca organizada em um só lugar.")
         copy.setObjectName("muted")
         copy.setWordWrap(True)
-        hero_box.addWidget(copy)
-        actions = QHBoxLayout()
-        add = QPushButton("＋  Adicionar um jogo")
+        copy.setMaximumWidth(540)
+        hero_copy.addWidget(copy)
+        add = QPushButton("＋  Adicionar jogo")
         add.setObjectName("primaryButton")
+        add.setMaximumWidth(170)
         add.clicked.connect(self._add_game)
-        actions.addWidget(add)
-        catalog = QPushButton("Abrir catálogo")
-        catalog.clicked.connect(lambda: self._set_page("catalog"))
-        actions.addWidget(catalog)
-        system = QPushButton("Meu sistema")
-        system.clicked.connect(lambda: self._set_page("system"))
-        actions.addWidget(system)
-        actions.addStretch(1)
-        hero_box.addLayout(actions)
+        hero_copy.addWidget(add, 0, Qt.AlignmentFlag.AlignLeft)
+        hero_copy.addStretch(1)
+        hero_box.addLayout(hero_copy, 1)
+        artwork = QFrame()
+        artwork.setObjectName("heroArtwork")
+        artwork.setFixedSize(190, 190)
+        artwork_outer = QVBoxLayout(artwork)
+        artwork_outer.setContentsMargins(19, 19, 19, 19)
+        ring = QFrame()
+        ring.setObjectName("heroRing")
+        ring_layout = QVBoxLayout(ring)
+        ring_layout.setContentsMargins(20, 20, 20, 20)
+        inner_ring = QFrame()
+        inner_ring.setObjectName("heroRingInner")
+        inner_layout = QVBoxLayout(inner_ring)
+        inner_layout.setContentsMargins(5, 5, 5, 5)
+        brand_text = PlainTextLabel("VKxd")
+        brand_text.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        brand_text.setStyleSheet("font-size: 26px; font-weight: 800; color: #d7f6ff;")
+        inner_layout.addWidget(brand_text)
+        ring_layout.addWidget(inner_ring)
+        artwork_outer.addWidget(ring)
+        hero_box.addWidget(artwork, 0, Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(hero)
-        stats_row = QHBoxLayout()
-        self.stat_labels: dict[str, QLabel] = {}
-        for key, label in [("games", "JOGOS NA BIBLIOTECA"), ("favorites", "FAVORITOS"), ("played", "INICIADOS PELO LAUNCHER")]:
-            card = QFrame()
-            card.setObjectName("panel")
-            card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(14, 9, 14, 9)
-            value = PlainTextLabel("0")
-            value.setObjectName("statValue")
-            desc = PlainTextLabel(label)
-            desc.setObjectName("statLabel")
-            card_layout.addWidget(value)
-            card_layout.addWidget(desc)
-            self.stat_labels[key] = value
-            stats_row.addWidget(card, 1)
-        layout.addLayout(stats_row)
+
+        content = QHBoxLayout()
+        content.setSpacing(12)
+        library = QFrame()
+        library.setObjectName("panel")
+        library_box = QVBoxLayout(library)
+        library_box.setContentsMargins(16, 13, 16, 12)
+        library_box.setSpacing(8)
+        kicker = PlainTextLabel("BIBLIOTECA PESSOAL")
+        kicker.setObjectName("eyebrowAccent")
+        library_box.addWidget(kicker)
+        header = QHBoxLayout()
+        title = PlainTextLabel("Meus jogos")
+        title.setStyleSheet("font-size: 19px; font-weight: 700;")
+        header.addWidget(title)
+        header.addStretch(1)
+        view = QPushButton("Ver biblioteca   →")
+        view.setFlat(True)
+        view.clicked.connect(lambda: self._set_page("library"))
+        header.addWidget(view)
+        library_box.addLayout(header)
         self.recent_list = QListWidget()
+        self.recent_list.setObjectName("recentList")
         self.recent_list.itemDoubleClicked.connect(lambda item: self._select_game(item.data(Qt.ItemDataRole.UserRole), "library"))
-        recent_panel = self._panel(layout, "Acessados recentemente")
-        layout.removeWidget(recent_panel)
-        recent_panel.layout().setContentsMargins(12, 10, 12, 10)
-        self.recent_list.setMinimumHeight(100)
-        recent_panel.layout().addWidget(self.recent_list)
-        content_row = QHBoxLayout()
-        content_row.setSpacing(14)
-        content_row.addWidget(recent_panel, 3)
-        quick_panel = QFrame()
-        quick_panel.setObjectName("panel")
-        quick_box = QVBoxLayout(quick_panel)
-        quick_box.setContentsMargins(13, 10, 13, 10)
-        quick_box.setSpacing(6)
-        quick_title = PlainTextLabel("Acesso rápido")
-        quick_title.setStyleSheet("font-weight: 700; font-size: 14px;")
-        quick_box.addWidget(quick_title)
-        quick_hint = PlainTextLabel("Nada é adicionado automaticamente.")
-        quick_hint.setObjectName("muted")
-        quick_hint.setWordWrap(True)
-        quick_box.addWidget(quick_hint)
-        for text, target in [("Abrir minha biblioteca", "library"), ("Consultar catálogo", "catalog"), ("Ver meu sistema", "system")]:
-            action = QPushButton(text)
-            action.clicked.connect(lambda _checked=False, page=target: self._set_page(page))
-            quick_box.addWidget(action)
-        right_column = QVBoxLayout()
-        right_column.setSpacing(12)
-        right_column.addWidget(quick_panel)
-        update_panel = QFrame()
-        update_panel.setObjectName("panel")
-        update_box = QVBoxLayout(update_panel)
-        update_box.setContentsMargins(13, 10, 13, 10)
-        update_box.setSpacing(6)
-        update_title = PlainTextLabel("Atualizações do launcher")
-        update_title.setStyleSheet("font-weight: 700; font-size: 14px;")
-        update_box.addWidget(update_title)
-        self.home_update_info = PlainTextLabel("Consulta as releases públicas do GitHub ao iniciar.")
-        self.home_update_info.setObjectName("muted")
-        self.home_update_info.setWordWrap(True)
-        update_box.addWidget(self.home_update_info)
-        update_action = QPushButton("Detalhes e releases")
-        update_action.clicked.connect(lambda: self._set_page("about"))
-        update_box.addWidget(update_action)
-        right_column.addWidget(update_panel)
-        right_column.addStretch(1)
-        content_row.addLayout(right_column, 2)
-        layout.addLayout(content_row)
-        layout.addStretch(1)
+        self.recent_list.setVisible(False)
+        library_box.addWidget(self.recent_list, 1)
+        empty_box = QFrame()
+        empty_box.setObjectName("emptyLibrary")
+        empty_box.setMinimumHeight(250)
+        empty_layout = QVBoxLayout(empty_box)
+        empty_layout.setContentsMargins(14, 10, 14, 10)
+        empty_layout.setSpacing(7)
+        empty_layout.addStretch(1)
+        icon = PlainTextLabel("⌘")
+        icon.setStyleSheet("font-size: 26px; color: #56c8f0; background: #132944; border-radius: 14px; padding: 12px;")
+        icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        empty_layout.addWidget(icon, 0, Qt.AlignmentFlag.AlignHCenter)
+        empty_title = PlainTextLabel("Sua biblioteca está vazia")
+        empty_title.setStyleSheet("font-size: 16px; font-weight: 700;")
+        empty_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        empty_layout.addWidget(empty_title)
+        empty_copy = PlainTextLabel("Adicione manualmente um executável. Nenhum jogo é incluído automaticamente.")
+        empty_copy.setObjectName("muted")
+        empty_copy.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        empty_copy.setWordWrap(True)
+        empty_copy.setMaximumWidth(420)
+        empty_copy.setMinimumHeight(48)
+        empty_layout.addWidget(empty_copy, 0, Qt.AlignmentFlag.AlignHCenter)
+        empty_add = QPushButton("＋  Adicionar jogo")
+        empty_add.setObjectName("primaryButton")
+        empty_add.clicked.connect(self._add_game)
+        empty_layout.addWidget(empty_add, 0, Qt.AlignmentFlag.AlignHCenter)
+        empty_layout.addStretch(1)
+        library_box.addWidget(empty_box, 1)
+        self.home_empty = empty_box
+        content.addWidget(library, 7)
+
+        aside = QVBoxLayout()
+        aside.setSpacing(10)
+        start_card = QFrame()
+        start_card.setObjectName("homeAside")
+        start_box = QVBoxLayout(start_card)
+        start_box.setContentsMargins(15, 12, 15, 12)
+        start_box.setSpacing(6)
+        badge = PlainTextLabel("▱")
+        badge.setStyleSheet("font-size: 18px; color: #56c8f0; background: #132944; border-radius: 10px; padding: 8px;")
+        badge.setMaximumWidth(42)
+        start_box.addWidget(badge)
+        label = PlainTextLabel("COMECE POR AQUI")
+        label.setObjectName("eyebrowAccent")
+        start_box.addWidget(label)
+        start_title = PlainTextLabel("Adicione seu primeiro jogo")
+        start_title.setStyleSheet("font-size: 15px; font-weight: 700;")
+        start_box.addWidget(start_title)
+        start_copy = PlainTextLabel("Escolha um arquivo executável. Só os jogos adicionados por você aparecem na biblioteca.")
+        start_copy.setObjectName("muted")
+        start_copy.setWordWrap(True)
+        start_box.addWidget(start_copy)
+        choose = QPushButton("▱  Escolher executável")
+        choose.clicked.connect(self._add_game)
+        start_box.addWidget(choose, 0, Qt.AlignmentFlag.AlignLeft)
+        aside.addWidget(start_card)
+
+        dxvk = QFrame()
+        dxvk.setObjectName("homeAside")
+        dxvk_box = QVBoxLayout(dxvk)
+        dxvk_box.setContentsMargins(15, 12, 15, 12)
+        dxvk_box.setSpacing(6)
+        gear = PlainTextLabel("⚙")
+        gear.setStyleSheet("font-size: 18px; color: #56c8f0; background: #132944; border-radius: 10px; padding: 8px;")
+        gear.setMaximumWidth(42)
+        dxvk_box.addWidget(gear)
+        dxvk_label = PlainTextLabel("CONFIGURAÇÃO OPCIONAL")
+        dxvk_label.setObjectName("eyebrowAccent")
+        dxvk_box.addWidget(dxvk_label)
+        dxvk_title = PlainTextLabel("DXVK, por jogo")
+        dxvk_title.setStyleSheet("font-size: 15px; font-weight: 700;")
+        dxvk_box.addWidget(dxvk_title)
+        dxvk_copy = PlainTextLabel("Edite um arquivo dxvk.conf individual. Sem presets e sem instalação de componentes.")
+        dxvk_copy.setObjectName("muted")
+        dxvk_copy.setWordWrap(True)
+        dxvk_box.addWidget(dxvk_copy)
+        dxvk_link = QPushButton("Sobre as configurações   →")
+        dxvk_link.setFlat(True)
+        dxvk_link.clicked.connect(lambda: self._set_page("about"))
+        dxvk_box.addWidget(dxvk_link, 0, Qt.AlignmentFlag.AlignLeft)
+        aside.addWidget(dxvk)
+        aside.addStretch(1)
+        content.addLayout(aside, 3)
+        layout.addLayout(content, 1)
+
+        # Mantém o destino usado pelo verificador de releases; os detalhes ficam na tela Sobre.
+        self.home_update_info = PlainTextLabel("Consulte atualizações em Sobre.")
+        self.home_update_info.hide()
+        self.stat_labels: dict[str, QLabel] = {}
+        for key in ("games", "favorites", "played"):
+            self.stat_labels[key] = PlainTextLabel("0")
         scroll = QScrollArea()
         scroll.setObjectName("homeScroll")
         scroll.setWidgetResizable(True)
@@ -654,8 +739,11 @@ class MainWindow(QMainWindow):
                 item = QListWidgetItem(f"▶  {game['title']}  ·  {game['last_played']}")
                 item.setData(Qt.ItemDataRole.UserRole, game["id"])
                 self.recent_list.addItem(item)
+            self.recent_list.setVisible(bool(self.store["games"]))
+            if hasattr(self, "home_empty"):
+                self.home_empty.setVisible(not bool(self.store["games"]))
             if not recent:
-                self.recent_list.addItem("Nenhum jogo iniciado. Adicione um jogo para começar.")
+                self.recent_list.addItem("Nenhum jogo iniciado ainda.")
 
     def _refresh_home_stats(self) -> None:
         if not hasattr(self, "stat_labels"):
