@@ -41,7 +41,7 @@ The log keeps a current file and one rotated copy. Logging failures do not stop 
 
 Built-in sources include the official DXVK and VKD3D-Proton repositories plus the supplied Ph42oN DXVK GPLAsync and Sporif DXVK async examples. You can add public HTTPS GitHub or GitLab repositories. Release tags and assets come from the repositories' public release APIs; the launcher does not invent versions. Network errors, rate limits, private repositories, or projects without published releases can leave the lists empty.
 
-Select a game's graphics layer, release, and downloadable asset, then associate that asset with the selected game's profile. The profile records the layer at association time; applying is blocked if the selected layer no longer matches, so re-associate an asset after changing layers. Choosing an asset does not install it. DXVK HUD, async, and cache controls are DXVK-only settings; the launcher passes their environment variables only when it starts a game. Their behavior depends on the selected DLL build and is not guaranteed. These controls are not applied to VKD3D-Proton.
+Select a game's graphics layer, release, and downloadable asset, then associate that asset with the selected game's profile. The profile records the layer at association time; applying is blocked if the selected layer no longer matches, so re-associate an asset after changing layers. Choosing an asset does not install it. DXVK HUD, async, cache, and optional free-form `dxvk.conf` controls are DXVK-only settings; the launcher passes their environment variables only when it starts a game. The per-game configuration content is stored under `%LOCALAPPDATA%\VKxd\Launcher\dxvk-config`, outside the game directory, and selected through `DXVK_CONFIG_FILE`. Leaving it disabled or empty leaves DXVK defaults unchanged. These controls are not applied to VKD3D-Proton. See the [DXVK configuration documentation](https://github.com/doitsujin/dxvk/wiki/Configuration) before overriding defaults.
 
 ## Hardware inventory
 
@@ -71,6 +71,10 @@ Before replacing an existing DLL for the first time, VKxd saves a local copy and
 When VKxd starts a game, it may pass `DXVK_HUD=fps`, `DXVK_ASYNC=1`, or `DXVK_STATE_CACHE=1` according to the saved DXVK profile. `DXVK_ASYNC` is experimental and useful only with a compatible fork. These variables do not install DLLs and do not guarantee that a game will load a layer. VKD3D-Proton does not receive these DXVK-specific variables.
 
 The launcher does not install or replace graphics drivers, inject a layer into an already-running process, verify a Vulkan ICD, or guarantee Windows support for DXVK/VKD3D-Proton. These projects are primarily associated with Wine/Proton workflows. Replacing game-directory DLLs can break a game, violate its rules, trigger anti-cheat, or result in a suspension or ban. Confirm that the game's publisher permits the change; do not use it with protected games unless explicitly allowed.
+
+## Native app updates
+
+At startup, and on request from **Sobre e ajuda**, the app asynchronously checks the public GitHub Releases API for tags matching `native-windows-beta.*`. The current informational version is `native-windows-beta.0`; only a newer numeric suffix is offered. Offline and API errors leave the app usable. The launcher opens the official release page for manual download; it never installs updates automatically.
 
 ## Sources
 

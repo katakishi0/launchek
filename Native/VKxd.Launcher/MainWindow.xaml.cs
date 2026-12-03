@@ -5,6 +5,10 @@ using System.IO;
 using System.Management;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows.Automation;
@@ -28,6 +32,8 @@ public partial class MainWindow : Window
     private string GamesFile => Path.Combine(_dataDirectory, "library.json");
     private string SourcesFile => Path.Combine(_dataDirectory, "sources.json");
     private string InstallStateRoot => Path.Combine(_dataDirectory, "installs");
+    private string DxvkConfigRoot => Path.Combine(_dataDirectory, "dxvk-config");
+    private string? _availableReleaseUrl;
     private HardwareSnapshot? _hardware;
     private bool _loading;
     private string _currentView = "Home";
@@ -51,6 +57,7 @@ public partial class MainWindow : Window
         {
             await LoadDataAsync();
             await DetectHardwareAsync();
+            _ = CheckForUpdatesAsync(false);
             AutomationProperties.SetHelpText(StatusText, "VKxdLauncherStartupComplete");
             StartupDiagnostics.Write("Initial library load and hardware detection completed.");
         }
@@ -235,8 +242,14 @@ public partial class MainWindow : Window
 
     private void LayerBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (LayerBox is null || HudCheck is null || AsyncCheck is null || CacheCheck is null) return;
+        if (LayerBox is null || HudCheck is null || AsyncCheck is null || CacheCheck is null || DxvkConfigEnabledCheck is null || DxvkConfigText is null) return;
         UpdateProfileOptionStates();
+    }
+
+    private void DxvkConfigEnabledCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (DxvkConfigText is not null && DxvkConfigEnabledCheck is not null)
+            DxvkConfigText.IsEnabled = DxvkConfigEnabledCheck.IsEnabled && DxvkConfigEnabledCheck.IsChecked == true;
     }
 
     private void UpdateProfileOptionStates()
@@ -247,7 +260,9 @@ public partial class MainWindow : Window
         HudCheck.IsEnabled = dxvk;
         AsyncCheck.IsEnabled = asyncFork;
         CacheCheck.IsEnabled = dxvk;
-        if (!dxvk) { HudCheck.IsChecked = false; AsyncCheck.IsChecked = false; CacheCheck.IsChecked = false; }
+        DxvkConfigEnabledCheck.IsEnabled = dxvk;
+        DxvkConfigText.IsEnabled = dxvk && DxvkConfigEnabledCheck.IsChecked == true;
+        if (!dxvk) { HudCheck.IsChecked = false; AsyncCheck.IsChecked = false; CacheCheck.IsChecked = false; DxvkConfigEnabledCheck.IsChecked = false; DxvkConfigText.IsEnabled = false; }
         else if (!asyncFork) AsyncCheck.IsChecked = false;
     }
 
@@ -275,10 +290,20 @@ public partial class MainWindow : Window
         _ = PersistGamesWithStatusAsync();
     }
 
-    private async Task PersistGamesWithStatusAsync()
+    private async Task<bool> PersistGamesWithStatusAsync()
     {
-        try { await SaveGamesAsync(); StatusText.Text = $"{_games.Count} jogo(s) na biblioteca local"; }
-        catch (Exception ex) { MessageBox.Show($"Não foi possível salvar a biblioteca:\n{ex.Message}", "VKxd Launcher", MessageBoxButton.OK, MessageBoxImage.Error); }
+        try
+        {
+            await SaveGamesAsync();
+            StatusText.Text = $"{_games.Count} jogo(s) na biblioteca local";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Falha ao salvar a biblioteca";
+            MessageBox.Show($"Não foi possível salvar a biblioteca:\n{ex.Message}", "VKxd Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
+            return false;
+        }
     }
 
     private void GameList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -301,6 +326,8 @@ public partial class MainWindow : Window
         HudCheck.IsChecked = game.Profile.Hud;
         AsyncCheck.IsChecked = game.Profile.Async;
         CacheCheck.IsChecked = game.Profile.Cache;
+        DxvkConfigEnabledCheck.IsChecked = game.Profile.DxvkConfigEnabled;
+        DxvkConfigText.Text = game.Profile.DxvkConfig ?? "";
         UpdateProfileOptionStates();
         SelectedAssetText.Text = string.IsNullOrWhiteSpace(game.Profile.AssetUrl)
             ? "Nenhum asset de release associado a este jogo. Selecione um asset no catálogo."
@@ -323,11 +350,20 @@ public partial class MainWindow : Window
             startInfo.Environment.Remove("DXVK_HUD");
             startInfo.Environment.Remove("DXVK_ASYNC");
             startInfo.Environment.Remove("DXVK_STATE_CACHE");
+            startInfo.Environment.Remove("DXVK_CONFIG_FILE");
             if (profile.Layer.Contains("DXVK", StringComparison.OrdinalIgnoreCase))
             {
                 if (profile.Hud) startInfo.Environment["DXVK_HUD"] = "fps";
                 if (profile.Async) startInfo.Environment["DXVK_ASYNC"] = "1";
                 if (profile.Cache) startInfo.Environment["DXVK_STATE_CACHE"] = "1";
+                if (profile.DxvkConfigEnabled && !string.IsNullOrWhiteSpace(profile.DxvkConfig))
+                {
+                    Directory.CreateDirectory(DxvkConfigRoot);
+                    var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(game.Id + "\n" + game.Path))).ToLowerInvariant();
+                    var configPath = Path.Combine(DxvkConfigRoot, key + ".conf");
+                    await File.WriteAllTextAsync(configPath, profile.DxvkConfig, new UTF8Encoding(false));
+                    startInfo.Environment["DXVK_CONFIG_FILE"] = configPath;
+                }
             }
             Process.Start(startInfo);
             game.LastPlayedAt = DateTimeOffset.Now;
@@ -353,8 +389,7 @@ public partial class MainWindow : Window
     {
         if (GameList.SelectedItem is not GameEntry game) { StatusText.Text = "Selecione um jogo primeiro."; return; }
         game.Profile = CaptureProfileFromControls(game);
-        await PersistGamesWithStatusAsync();
-        StatusText.Text = "Perfil deste jogo salvo localmente.";
+        if (await PersistGamesWithStatusAsync()) StatusText.Text = "Perfil deste jogo salvo localmente.";
     }
 
     private GraphicsProfile CaptureProfileFromControls(GameEntry game) => new()
@@ -364,6 +399,8 @@ public partial class MainWindow : Window
         Hud = HudCheck.IsChecked == true,
         Async = AsyncCheck.IsChecked == true,
         Cache = CacheCheck.IsChecked == true,
+        DxvkConfigEnabled = DxvkConfigEnabledCheck.IsChecked == true,
+        DxvkConfig = DxvkConfigText.Text ?? "",
         AssetName = game.Profile.AssetName,
         AssetUrl = game.Profile.AssetUrl,
         AssetLayer = game.Profile.AssetLayer,
@@ -427,6 +464,84 @@ public partial class MainWindow : Window
             StatusText.Text = "Falha ao restaurar backups";
             MessageBox.Show($"Não foi possível restaurar os backups:\n{ex.Message}", "Restauração", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    private async void CheckForUpdates_Click(object sender, RoutedEventArgs e) => await CheckForUpdatesAsync(true);
+
+    private async Task CheckForUpdatesAsync(bool userInitiated)
+    {
+        if (UpdateStatusText is null) return;
+        UpdateStatusText.Text = "Verificando releases nativas…";
+        if (userInitiated) StatusText.Text = "Consultando atualizações…";
+        try
+        {
+            var current = GetLocalNativeVersion();
+            using var response = await Http.GetAsync("https://api.github.com/repos/katakishi0/launchek/releases?per_page=100");
+            response.EnsureSuccessStatusCode();
+            await using var stream = await response.Content.ReadAsStreamAsync();
+            using var doc = await JsonDocument.ParseAsync(stream);
+            var releases = new List<(Version Version, string Tag, string Url)>();
+            if (doc.RootElement.ValueKind == JsonValueKind.Array)
+            foreach (var item in doc.RootElement.EnumerateArray())
+            {
+                var tag = JsonString(item, "tag_name");
+                var url = JsonString(item, "html_url");
+                if (tag is null || !Regex.IsMatch(tag, "^native-windows-beta\\.(?:0|[1-9][0-9]*)(?:\\.(?:0|[1-9][0-9]*)){0,3}$") ||
+                    !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || uri.Host != "github.com") continue;
+                var suffix = tag["native-windows-beta.".Length..];
+                if (!TryParseFlexibleVersion(suffix, out var version)) continue;
+                releases.Add((version, tag, url!));
+            }
+            var latest = releases.OrderByDescending(r => r.Version).FirstOrDefault();
+            if (latest.Url is null || latest.Version <= current)
+            {
+                _availableReleaseUrl = null;
+                UpdateReleaseButton.IsEnabled = false;
+                UpdateStatusText.Text = $"Em dia. Versão local: {current}; nenhuma release native-windows-beta.* mais nova encontrada.";
+            }
+            else
+            {
+                _availableReleaseUrl = latest.Url;
+                UpdateReleaseButton.IsEnabled = true;
+                UpdateStatusText.Text = $"Nova versão disponível: {latest.Tag} (instalada: {current}). Abra a página oficial para baixar manualmente.";
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or IOException)
+        {
+            UpdateReleaseButton.IsEnabled = false;
+            _availableReleaseUrl = null;
+            UpdateStatusText.Text = "Não foi possível verificar atualizações (sem conexão, timeout ou API indisponível). Tente novamente mais tarde.";
+            StartupDiagnostics.Write("Native release update check failed; continuing offline.", ex);
+        }
+    }
+
+    private static Version GetLocalNativeVersion()
+    {
+        var assembly = Assembly.GetExecutingAssembly();
+        var info = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        var match = info is null ? null : Regex.Match(info, "^native-windows-beta\\.(\\d+)(?:\\+.*)?$");
+        if (match?.Success == true && TryParseFlexibleVersion(match.Groups[1].Value, out var tagged)) return tagged;
+        var v = assembly.GetName().Version ?? new Version(1, 0, 0);
+        return new Version(Math.Max(0, v.Major), Math.Max(0, v.Minor), Math.Max(0, v.Build), Math.Max(0, v.Revision));
+    }
+
+    private static bool TryParseFlexibleVersion(string text, out Version version)
+    {
+        var parts = text.Split('.');
+        if (parts.Length is < 1 or > 4) { version = new Version(0, 0); return false; }
+        var values = new int[4];
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (!int.TryParse(parts[i], out values[i])) { version = new Version(0, 0); return false; }
+        }
+        version = new Version(values[0], values[1], values[2], values[3]);
+        return true;
+    }
+
+    private void OpenUpdateRelease_Click(object sender, RoutedEventArgs e)
+    {
+        if (_availableReleaseUrl is null || !Uri.TryCreate(_availableReleaseUrl, UriKind.Absolute, out var uri) || uri.Host != "github.com") return;
+        Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
     }
 
     private async void DetectHardware_Click(object sender, RoutedEventArgs e) => await DetectHardwareAsync();
@@ -611,8 +726,7 @@ public partial class MainWindow : Window
         game.Profile.AssetSha256 = asset.Sha256;
         ReleaseBox.Text = release.Tag;
         SelectedAssetText.Text = $"Asset: {asset.Name}\nRelease: {release.Tag}\nTamanho: {(asset.Size > 0 ? $"{asset.Size:N0} bytes" : "não informado")}\nSHA-256: {asset.Sha256 ?? "não publicado"}";
-        await PersistGamesWithStatusAsync();
-        StatusText.Text = $"Asset {asset.Name} associado ao perfil de {game.Title}.";
+        if (await PersistGamesWithStatusAsync()) StatusText.Text = $"Asset {asset.Name} associado ao perfil de {game.Title}.";
     }
 
     private static bool IsSupportedArchiveName(string name)
@@ -726,6 +840,8 @@ public sealed class GraphicsProfile
     public bool Hud { get; set; }
     public bool Async { get; set; }
     public bool Cache { get; set; }
+    public bool DxvkConfigEnabled { get; set; }
+    public string DxvkConfig { get; set; } = "";
     public string AssetName { get; set; } = "";
     public string AssetUrl { get; set; } = "";
     public string AssetLayer { get; set; } = "";
