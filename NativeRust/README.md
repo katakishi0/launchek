@@ -16,7 +16,7 @@ The release executable is `NativeRust/target/release/vkxd-launcher.exe`. The wor
 
 ## Current validation status
 
-Workflow [46992720345](https://github.com/katakishi0/launchek/actions/runs/46992720345) failed the strict smoke test. The former OpenGL renderer reported `egui_glow requires opengl 2.0+` and opened the startup-error dialog rather than the main window. The renderer has since been changed to `wgpu` and the UI expanded, but these changes have **not yet passed a fresh Windows workflow and smoke test**. Local formatting, tests, and release builds do not establish that the Windows window opens. Do not label this branch functional or distribute it as verified until a later strict smoke run passes.
+Windows run [47032757983](https://github.com/katakishi0/launchek/actions/runs/47032757983) passed formatting, 25 unit tests, and the release build, but failed the strict smoke test. `wgpu` returned `Failed to create wgpu adapter, no suitable adapter found: request_adapters returned None`, and the smoke found the startup-error window rather than the required main window. No executable artifact was uploaded. Local formatting, tests, and release builds do not establish that the Windows window opens. Do not label this experimental branch functional or distribute it as verified until a later strict smoke run passes.
 
 ## Features
 

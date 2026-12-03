@@ -14,4 +14,4 @@ This checklist is specific to the independent `rust-experimental` branch.
 - [ ] **Windows validation after renderer/UI changes:** run the latest workflow on `rust-experimental`; only mark the variant verified if the strict main-window smoke passes.
 - [ ] **Artifact verification:** after a passing workflow, record its run ID, exact artifact name, retention, and smoke evidence in the release notes.
 
-The last recorded strict Windows smoke, workflow [46992720345](https://github.com/katakishi0/launchek/actions/runs/46992720345), failed with an OpenGL initialization error. The change to `wgpu` has not yet been validated by a later Windows run.
+The latest strict Windows smoke, workflow [47032757983](https://github.com/katakishi0/launchek/actions/runs/47032757983), failed because `wgpu` found no suitable adapter and the application showed its startup-error window. Formatting, 25 unit tests, and the release build passed, but the main window did not open and no executable artifact was uploaded.

@@ -15,4 +15,4 @@ Maintain the experimental branch `rust-experimental` independently from `main` (
 
 ## Status at last documentation update
 
-The last recorded strict Windows smoke (run `46992720345`) failed because the prior OpenGL renderer reported `egui_glow requires opengl 2.0+` and displayed the startup-error dialog. The renderer has been switched to `wgpu`, but no subsequent Windows smoke result has yet validated that change. The Rust implementation is therefore **not yet verified as functional on Windows**.
+The latest strict Windows smoke (run `47032757983`) failed because `wgpu` returned `Failed to create wgpu adapter, no suitable adapter found: request_adapters returned None`; the startup-error window appeared instead of the main window. Formatting, 25 unit tests, and a release build passed, but the Rust implementation is **not verified as functional on Windows** and no executable artifact was uploaded.
