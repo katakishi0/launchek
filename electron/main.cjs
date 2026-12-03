@@ -243,6 +243,7 @@ function createWindow() {
 async function smokeRenderer(windowInstance) {
   windowInstance.setSize(680, 640);
   const deadline = Date.now() + 20000;
+  const expectedVersion = `v${app.getVersion()}`;
   let lastState = 'renderer has not returned a DOM state';
   while (Date.now() < deadline) {
     if (windowInstance.isDestroyed()) break;
@@ -348,6 +349,7 @@ async function smokeRenderer(windowInstance) {
         return {
           title: document.title,
           rootChildren: root?.children.length || 0,
+          aboutVersion: document.querySelector('.version-pill')?.textContent.trim() || '',
           heading: initialHeading,
           navigationItems: document.querySelectorAll('.nav-item').length,
           emptyText: initialEmptyText,
@@ -366,6 +368,7 @@ async function smokeRenderer(windowInstance) {
       if (
         state.title === 'VKxd Launcher' &&
         state.rootChildren > 0 &&
+        state.aboutVersion === expectedVersion &&
         state.heading.includes('Seus jogos') &&
         state.emptyText.includes('Sua biblioteca está vazia') &&
         state.navigationItems === 9 &&

@@ -7,8 +7,10 @@ const KEY='vkxd-launcher-state';
 const BUILTIN_SOURCES=[{id:'official-dxvk',kind:'dxvk',name:'DXVK oficial',url:'https://github.com/doitsujin/dxvk/releases',releases:[]},{id:'official-vkd3d',kind:'vkd3d',name:'VKD3D-Proton oficial',url:'https://github.com/HansKristian-Work/vkd3d-proton/releases',releases:[]}];
 const THEME_LABELS={blue:'Azul noturno',violet:'Violeta',emerald:'Esmeralda'};
 const NAV=[['home','Início','home'],['games','Meus jogos','game'],['library','Biblioteca','library'],['favorites','Favoritos','star'],['history','Histórico','clock'],['downloads','Catálogo DXVK','library'],['system','Meu sistema','settings'],['settings','Configurações','settings'],['about','Sobre','info']];
-const initial={page:'home',search:'',games:[],profiles:{},favorites:[],history:[],sort:'recent',toast:'',version:'0.2.0',update:null,updateMessage:'Verificação automática ao iniciar.',sources:[],theme:'blue'};
+const APP_VERSION='0.3.0';
+const initial={page:'home',search:'',games:[],profiles:{},favorites:[],history:[],sort:'recent',toast:'',version:APP_VERSION,update:null,updateMessage:'Verificação automática ao iniciar.',sources:[],theme:'blue'};
 let state;try{state={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};}catch{state={...initial};}
+state.version=APP_VERSION;
 state.games=[];state.profiles=state.profiles&&typeof state.profiles==='object'?state.profiles:{};state.favorites=Array.isArray(state.favorites)?state.favorites:[];state.history=Array.isArray(state.history)?state.history:[];state.sources=Array.isArray(state.sources)?state.sources:[];
 state.theme=Object.hasOwn(THEME_LABELS,state.theme)?state.theme:'blue';
 const applyTheme=()=>{document.documentElement.dataset.theme=state.theme;};
