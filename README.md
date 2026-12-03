@@ -15,6 +15,8 @@ VKxd Launcher is the **native WPF / C# variant** on the `native-windows` branch.
 
 > **Build availability:** The Windows workflow uploads a self-contained x64 executable as a GitHub Actions artifact and retains it for 30 days. This repository does not currently publish a permanent GitHub Release or installer, and the executable is not digitally signed.
 
+> **Latest Windows validation:** [workflow run 47008493038](https://github.com/katakishi0/launchek/actions/runs/47008493038) for commit `a4997542467bdee5d30760c1bcdb684c696e4165` passed the unit tests, build, publish, real-window smoke (`VKxd Launcher` appeared and responded), and artifact upload. The executable artifact is available until 2027-01-02 01:05 UTC.
+
 ## Features
 
 - **Local library:** add, launch, remove, search, and sort games; mark favorites; view recently launched games and each game's most recent launch time. Removing an entry does not delete the executable.
