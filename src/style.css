@@ -13,3 +13,15 @@
 @media(max-width:1020px){.source-actions{width:100%;margin-left:56px}.source-card{align-items:flex-start}.source-card .download-card-copy{flex:1}.system-details-wide{grid-template-columns:1fr 1fr}.system-details-wide>div{display:block}.system-details-wide span{display:block;margin-bottom:4px}.system-details-wide b{display:block;text-align:left}}
 @media(max-width:720px){.hero{height:300px}.hero .hero-copy{right:12px;max-width:360px}.hero .hero-copy p{max-width:320px}.system-details-wide{grid-template-columns:1fr 1fr;padding:9px 11px}.system-details-wide span{font-size:8px}.system-details-wide b{font-size:8px}.catalog-section>.panel-heading{padding-left:2px;padding-right:2px}.source-actions{margin-left:0}.source-card .download-card-copy{min-width:calc(100% - 60px)}.release-picker{align-items:stretch;flex-direction:column}.release-picker>.button-outline{margin:0;align-self:flex-start}.catalog-note{font-size:9px}.page-title-row>.button-primary{align-self:flex-start}}
 @media(max-width:420px){.hero .hero-copy{max-width:280px}.hero .hero-copy p{max-width:270px}.system-details-wide{grid-template-columns:1fr}.system-details-wide>div{display:flex}.system-details-wide span{flex:0 0 90px;margin:0}.system-details-wide b{text-align:right}.source-actions .button-outline{font-size:8px;padding:0 8px}.game-card .card-actions{display:flex}}
+
+/* Frameless Electron window: the header is draggable, interactive controls are not. */
+.topbar{-webkit-app-region:drag}
+.topbar .search-box,.topbar .search-box *,.topbar .topbar-right,.topbar .topbar-right *{-webkit-app-region:no-drag}
+.window-controls{display:flex;align-items:center;gap:4px}
+.game-card:focus-within .card-actions{display:flex}
+@media(hover:none),(pointer:coarse){.card-actions{display:flex}}
+:root{--subtle:#8b99af}
+.field-label small,.app-footer,.system-foot,.demo-count,.card-tag{color:#92a2ba}
+.field-label small{font-size:10px}
+.card-tag{font-size:8px}
+@media(max-width:720px){.window-controls{display:none}}

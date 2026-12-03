@@ -83,7 +83,8 @@ function sidebar() {
   return `<aside class="sidebar"><div class="sidebar-top">${brand()}</div><nav class="nav-list" aria-label="Navegação principal">${NAV.map(([id, label, glyph]) => `<button class="nav-item ${state.page === id ? 'active' : ''}" data-nav="${id}">${icon(glyph, 19)}<span>${label}</span>${id === 'games' && state.games.length ? `<span class="nav-count">${state.games.length}</span>` : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><div class="sidebar-note"><span class="pulse-dot"></span><span>${desktop ? 'Aplicativo Windows' : 'Prévia web'}<small>${desktop ? 'Detecção local ativa' : 'Recursos do navegador'}</small></span></div><button class="nav-item exit" data-action="exit">${icon('power', 19)}<span>${desktop ? 'Fechar aplicativo' : 'Sair da prévia'}</span></button></div></aside>`;
 }
 function topbar() {
-  return `<header class="topbar"><label class="search-box">${icon('search', 19)}<input id="globalSearch" type="search" placeholder="Buscar jogos e categorias..." value="${h(state.search)}" aria-label="Buscar"/><kbd>Ctrl K</kbd></label><div class="topbar-right"><span class="online-status"><i></i><span>${desktop ? 'DESKTOP' : 'PREVIEW'}</span></span><div class="time-block"><b>${new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date())}</b><small>${desktop ? 'VKXD WINDOWS' : 'PRÉVIA WEB'}</small></div><div class="top-separator"></div><button class="window-control" aria-label="Minimizar" data-action="minimize">−</button><button class="window-control square" aria-label="Maximizar ou restaurar" data-action="maximize">□</button><button class="window-control close-window" aria-label="Fechar" data-action="exit">×</button></div></header>`;
+  const windowControls = desktop ? `<div class="window-controls"><button class="window-control" aria-label="Minimizar" data-action="minimize">−</button><button class="window-control square" aria-label="Maximizar ou restaurar" data-action="maximize">□</button><button class="window-control close-window" aria-label="Fechar" data-action="exit">×</button></div>` : '';
+  return `<header class="topbar"><label class="search-box">${icon('search', 19)}<input id="globalSearch" type="search" placeholder="Buscar jogos e categorias..." value="${h(state.search)}" aria-label="Buscar"/><kbd>Ctrl K</kbd></label><div class="topbar-right"><span class="online-status"><i></i><span>${desktop ? 'DESKTOP' : 'PREVIEW'}</span></span><div class="time-block"><b>${new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date())}</b><small>${desktop ? 'VKXD WINDOWS' : 'PRÉVIA WEB'}</small></div><div class="top-separator"></div>${windowControls}</div></header>`;
 }
 function addGameCard(game, compact = false) {
   const favorite = state.favorites.includes(game.id);
@@ -91,8 +92,8 @@ function addGameCard(game, compact = false) {
   const played = game.lastPlayedAt ? new Date(game.lastPlayedAt).toLocaleDateString('pt-BR') : 'Adicionado recentemente';
   return `<article class="game-card ${compact ? 'compact' : ''}" data-game-card data-search="${searchable}"><div class="game-card-shade"></div><button class="favorite-button ${favorite ? 'is-favorite' : ''}" data-action="favorite" data-game="${h(game.id)}" aria-label="${favorite ? 'Remover favorito' : 'Favoritar'}">${icon('star', 16)}</button><div class="game-card-content"><span class="card-tag">${game.lastPlayedAt ? 'JOGADO' : 'ADICIONADO POR VOCÊ'}</span><h3>${h(game.title)}</h3><div class="game-meta">${icon('clock', 13)} ${h(played)}</div><div class="card-actions"><button class="tiny-primary" data-action="profile" data-game="${h(game.id)}">${icon('settings', 13)} Perfil</button><button class="tiny-icon" data-action="launch" data-game="${h(game.id)}" aria-label="Abrir jogo">${icon('play', 14)}</button><button class="tiny-icon danger-action" data-action="remove-game" data-game="${h(game.id)}" aria-label="Remover da biblioteca">${icon('trash', 14)}</button></div></div></article>`;
 }
-function emptyState(title, text, actionLabel = 'Adicionar jogo') {
-  return `<div class="empty-state">${icon('library', 28)}<b>${h(title)}</b><p>${h(text)}</p><button class="button-primary small" data-action="add-game">${icon('plus', 16)} ${h(actionLabel)}</button></div>`;
+function emptyState(title, text, actionLabel = 'Adicionar jogo', action = 'add-game', attribute = 'data-action') {
+  return `<div class="empty-state">${icon('library', 28)}<b>${h(title)}</b><p>${h(text)}</p><button class="button-primary small" ${attribute}="${h(action)}">${icon(action === 'add-game' ? 'plus' : 'arrow', 16)} ${h(actionLabel)}</button></div>`;
 }
 function sortedGames(games = state.games) {
   return [...games].sort((a, b) => {
@@ -101,9 +102,11 @@ function sortedGames(games = state.games) {
   });
 }
 function homePage() {
-  const recent = sortedGames().slice(0, 6);
+  const query = state.search.trim().toLocaleLowerCase('pt-BR');
+  const recent = sortedGames().filter((game) => !query || `${game.title} ${game.path || ''}`.toLocaleLowerCase('pt-BR').includes(query)).slice(0, 6);
   const hw = state.hardware;
-  return `<div class="page home-page"><div class="dashboard-layout"><div class="main-column"><section class="hero"><div class="hero-art-chip">VKXD · CENTRAL DE JOGOS</div><div class="hero-copy"><div class="eyebrow"><span class="eyebrow-line"></span> BIBLIOTECA DO SEU PC</div><h1>SEUS JOGOS.<br/><em>SEU PERFIL.</em></h1><p>Adicione seus executáveis e mantenha as preferências gráficas separadas por jogo. O launcher não substitui nem modifica o driver do sistema.</p><div class="hero-buttons"><button class="button-primary" data-action="add-game">${icon('plus', 16)} Adicionar um jogo</button><button class="button-glass" data-nav="settings">${icon('settings', 16)} Perfis gráficos</button></div></div><div class="hero-bottom"><span>VKXD LAUNCHER</span><span class="hero-genre">${desktop ? 'APLICATIVO WINDOWS' : 'PRÉVIA INTERATIVA'}</span></div></section><section class="panel games-panel"><div class="panel-heading"><h2>${icon('clock', 18)} Jogos recentes <span class="demo-count">${recent.length} adicionados por você</span></h2><button class="text-link" data-nav="games">Ver biblioteca ${icon('arrow', 13)}</button></div><div class="games-row">${recent.length ? recent.map((game) => addGameCard(game, true)).join('') : emptyState('Sua biblioteca está vazia', desktop ? 'Adicione um executável .exe para ele aparecer aqui.' : 'Escolha um jogo: ele aparecerá aqui e na biblioteca local deste navegador.')}</div></section><section class="panel highlights-panel"><div class="panel-heading"><h2>${icon('shield', 18)} Recomendações do sistema</h2><span class="provided-pill">${hw?.available ? 'ANÁLISE LOCAL' : 'LIMITADA'}</span></div>${recommendations()}</section></div><div class="right-column">${systemPanel()}${catalogShortcut()}${quickActions()}</div></div></div>`;
+  const recentEmpty = query ? emptyState('Nenhum jogo corresponde à busca', 'Tente outro nome ou caminho, ou limpe o filtro.', 'Limpar busca', 'clear-search') : emptyState('Sua biblioteca está vazia', desktop ? 'Adicione um executável .exe para ele aparecer aqui.' : 'Escolha um jogo: ele aparecerá aqui e na biblioteca local deste navegador.');
+  return `<div class="page home-page"><div class="dashboard-layout"><div class="main-column"><section class="hero"><div class="hero-art-chip">VKXD · CENTRAL DE JOGOS</div><div class="hero-copy"><div class="eyebrow"><span class="eyebrow-line"></span> BIBLIOTECA DO SEU PC</div><h1>SEUS JOGOS.<br/><em>SEU PERFIL.</em></h1><p>Adicione seus executáveis e mantenha as preferências gráficas separadas por jogo. O launcher não substitui nem modifica o driver do sistema.</p><div class="hero-buttons"><button class="button-primary" data-action="add-game">${icon('plus', 16)} Adicionar um jogo</button><button class="button-glass" data-nav="settings">${icon('settings', 16)} Perfis gráficos</button></div></div><div class="hero-bottom"><span>VKXD LAUNCHER</span><span class="hero-genre">${desktop ? 'APLICATIVO WINDOWS' : 'PRÉVIA INTERATIVA'}</span></div></section><section class="panel games-panel"><div class="panel-heading"><h2>${icon('clock', 18)} Jogos recentes <span class="demo-count">${query ? `${recent.length} correspondem à busca` : `${recent.length} adicionados por você`}</span></h2><button class="text-link" data-nav="games">Ver biblioteca ${icon('arrow', 13)}</button></div><div class="games-row">${recent.length ? recent.map((game) => addGameCard(game, true)).join('') : recentEmpty}</div></section><section class="panel highlights-panel"><div class="panel-heading"><h2>${icon('shield', 18)} Recomendações do sistema</h2><span class="provided-pill">${hw?.available ? 'ANÁLISE LOCAL' : 'LIMITADA'}</span></div>${recommendations()}</section></div><div class="right-column">${systemPanel()}${catalogShortcut()}${quickActions()}</div></div></div>`;
 }
 function formatRam(bytes) { return Number.isFinite(bytes) && bytes > 0 ? `${(bytes / (1024 ** 3)).toFixed(1)} GB` : 'Não informado'; }
 function systemPanel() {
@@ -146,7 +149,14 @@ function pageGames() {
   if (state.search.trim()) games = games.filter((game) => `${game.title} ${game.path || ''}`.toLowerCase().includes(state.search.trim().toLowerCase()));
   const labels = { games: ['Meus jogos', 'Somente executáveis que você adicionou.'], favorites: ['Favoritos', 'Seus jogos marcados como favoritos.'], history: ['Histórico', 'Jogos que você abriu pelo aplicativo.'] };
   const [title, subtitle] = labels[state.page] || labels.games;
-  return `<div class="page standard-page"><div class="page-title-row"><div><div class="eyebrow">BIBLIOTECA LOCAL</div><h1>${title}</h1><p>${subtitle}</p></div><button class="button-primary" data-action="add-game">${icon('plus', 16)} Adicionar jogo</button></div><div class="library-toolbar"><span>${games.length} ${games.length === 1 ? 'jogo' : 'jogos'} na lista</span><button class="filter-chip" data-action="sort-games">${icon('settings', 14)} Ordenar: ${state.sort === 'alpha' ? 'A–Z' : 'recentes'}</button></div><div class="library-grid">${games.length ? games.map((game) => addGameCard(game)).join('') : emptyState('Nenhum jogo encontrado', 'Adicione um executável do seu computador para preencher esta lista.')}</div></div>`;
+  const empty = state.search.trim()
+    ? emptyState('Nenhum resultado para esta busca', 'Tente outro nome ou caminho, ou limpe o filtro.', 'Limpar busca', 'clear-search')
+    : state.page === 'favorites'
+      ? emptyState('Ainda não há favoritos', 'Marque seus jogos com a estrela para encontrá-los aqui.', 'Abrir biblioteca', 'games', 'data-nav')
+      : state.page === 'history'
+        ? emptyState('Nenhum jogo iniciado', 'Os jogos abertos pelo aplicativo aparecerão nesta lista.', 'Abrir biblioteca', 'games', 'data-nav')
+        : emptyState('Sua biblioteca está vazia', 'Adicione um executável do seu computador para preencher esta lista.');
+  return `<div class="page standard-page"><div class="page-title-row"><div><div class="eyebrow">BIBLIOTECA LOCAL</div><h1>${title}</h1><p>${subtitle}</p></div><button class="button-primary" data-action="add-game">${icon('plus', 16)} Adicionar jogo</button></div><div class="library-toolbar"><span>${games.length} ${games.length === 1 ? 'jogo' : 'jogos'} na lista</span><button class="filter-chip" data-action="sort-games">${icon('settings', 14)} Ordenar: ${state.sort === 'alpha' ? 'A–Z' : 'recentes'}</button></div><div class="library-grid">${games.length ? games.map((game) => addGameCard(game)).join('') : empty}</div></div>`;
 }
 function sourceLabel(source) { return source?.name || 'Fonte não encontrada'; }
 function profilePage() {
@@ -342,6 +352,8 @@ app.addEventListener('click', async (event) => {
     saveState(); renderApp();
   } else if (action === 'sort-games') {
     state.sort = state.sort === 'recent' ? 'alpha' : 'recent'; saveState(); renderApp();
+  } else if (action === 'clear-search') {
+    state.search = ''; saveState(); renderApp(); document.querySelector('#globalSearch')?.focus();
   } else if (action === 'refresh-hardware') {
     if (desktop) { state.hardware = await desktop.readHardware(); renderApp(); setToast(state.hardware.available ? 'Informações do sistema atualizadas.' : 'Não foi possível obter os dados de hardware.'); }
     else setToast('O navegador não disponibiliza modelo exato de CPU, GPU ou VRAM; use o aplicativo Windows.');
@@ -373,8 +385,12 @@ app.addEventListener('change', (event) => {
 });
 app.addEventListener('input', (event) => {
   if (event.target.id !== 'globalSearch') return;
+  const cursor = event.target.selectionStart;
   state.search = event.target.value;
-  document.querySelectorAll('[data-game-card]').forEach((card) => { card.hidden = !!state.search && !card.dataset.search.includes(state.search.toLowerCase()); });
+  saveState(); renderApp();
+  const search = document.querySelector('#globalSearch');
+  search?.focus();
+  if (search && cursor !== null) search.setSelectionRange(cursor, cursor);
 });
 window.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); document.querySelector('#globalSearch')?.focus(); }

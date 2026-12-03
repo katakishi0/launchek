@@ -125,6 +125,7 @@ function createWindow() {
     height: 900,
     minWidth: 980,
     minHeight: 640,
+    frame: false,
     backgroundColor: '#080d18',
     autoHideMenuBar: true,
     webPreferences: {
