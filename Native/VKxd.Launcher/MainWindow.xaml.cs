@@ -301,7 +301,9 @@ public partial class MainWindow : Window
         UpdateProfileOptionStates();
         SelectedAssetText.Text = string.IsNullOrWhiteSpace(game.Profile.AssetUrl)
             ? "Nenhum asset de release associado a este jogo. Selecione um asset no catálogo."
-            : $"Asset: {game.Profile.AssetName}\nRelease: {game.Profile.Release}\nSHA-256: {game.Profile.AssetSha256 ?? "não publicado"}";
+            : string.Equals(game.Profile.AssetLayer, game.Profile.Layer, StringComparison.OrdinalIgnoreCase)
+                ? $"Asset: {game.Profile.AssetName}\nRelease: {game.Profile.Release}\nSHA-256: {game.Profile.AssetSha256 ?? "não publicado"}"
+                : $"Asset {game.Profile.AssetName} associado a outra camada ou a um perfil anterior. Associe novamente um asset para {game.Profile.Layer}.";
         LayerStatusText.Text = "Os arquivos serão verificados antes de cada operação.";
     }
 
@@ -361,6 +363,7 @@ public partial class MainWindow : Window
         Cache = CacheCheck.IsChecked == true,
         AssetName = game.Profile.AssetName,
         AssetUrl = game.Profile.AssetUrl,
+        AssetLayer = game.Profile.AssetLayer,
         AssetSha256 = game.Profile.AssetSha256,
         AssetSize = game.Profile.AssetSize
     };
@@ -372,6 +375,11 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(profile.AssetUrl))
         {
             MessageBox.Show("Associe primeiro um asset de release ao perfil deste jogo na aba Catálogo de forks.", "Asset necessário", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (!string.Equals(profile.AssetLayer, profile.Layer, StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show("O asset selecionado foi associado a outra camada ou a um perfil anterior. Selecione novamente um asset no Catálogo com a camada atual antes de aplicar.", "Camada e asset não correspondem", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         if (MessageBox.Show(
@@ -595,6 +603,7 @@ public partial class MainWindow : Window
         game.Profile.Release = release.Tag;
         game.Profile.AssetName = asset.Name;
         game.Profile.AssetUrl = asset.DownloadUrl;
+        game.Profile.AssetLayer = (LayerBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "";
         game.Profile.AssetSize = asset.Size;
         game.Profile.AssetSha256 = asset.Sha256;
         ReleaseBox.Text = release.Tag;
@@ -716,6 +725,7 @@ public sealed class GraphicsProfile
     public bool Cache { get; set; }
     public string AssetName { get; set; } = "";
     public string AssetUrl { get; set; } = "";
+    public string AssetLayer { get; set; } = "";
     public long AssetSize { get; set; }
     public string? AssetSha256 { get; set; }
 }

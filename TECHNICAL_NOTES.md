@@ -1,29 +1,37 @@
-# Notas técnicas do VKxd Launcher
+# VKxd Launcher — WPF technical notes
 
-Consulta técnica: 2 de dezembro de 2026.
+These notes describe the `native-windows` source branch. They distinguish implemented behavior from unverified runtime support; a successful compile or window smoke is not evidence of game compatibility.
 
-## Inventário do sistema
+## Application architecture
 
-- `systeminformation` documenta `cpu.brand`/`manufacturer`, memória em bytes e gráficos por `graphics.controllers[]`; `vram` é informado em MB e pode não estar disponível. A interface mantém “não informado” em vez de estimar VRAM dedicada. Fonte: [documentação systeminformation](https://github.com/sebhildebrandt/systeminformation).
-- O binário Windows consulta as informações pelo processo Electron principal e envia dados selecionados ao renderer por IPC. O renderer não recebe Node.js diretamente.
-- O codinome só é apresentado em correspondências locais declaradas para um nome de CPU identificado. Ele é inferência pelo modelo, não telemetria independente.
-- No Preview web, modelo CPU, nome da GPU e VRAM exata não são dados expostos de forma confiável pelos navegadores modernos; o app mostra essa limitação.
+The desktop client is C# / WPF targeting .NET 10 for Windows. XAML provides the UI; the application does not embed Electron, Chromium, HTML, or a WebView. The interface is Brazilian Portuguese. Library, source catalog, profiles, and installer state are stored locally under `%LOCALAPPDATA%\VKxd\Launcher`.
 
-## Segurança de desktop
+The library starts empty. The user selects `.exe` files manually. Removing a library record does not remove the original executable. The application keeps one most-recent launch timestamp per game rather than a multi-event history log.
 
-- O BrowserWindow usa `contextIsolation`, sandbox e `nodeIntegration: false`. O `preload` usa uma ponte `contextBridge` de funções limitadas. Navegação externa é negada na janela do app; links HTTPS permitidos são abertos pelo sistema. Fonte: [segurança Electron](https://www.electronjs.org/docs/latest/tutorial/security).
-- O seletor nativo grava caminhos de executáveis em arquivo local do aplicativo. A remoção da biblioteca não apaga o arquivo original.
-- A consulta de releases só aceita repositórios públicos HTTPS do GitHub/GitLab; busca metadados via APIs públicas. As releases não são baixadas nem instaladas.
+## Local hardware inventory
 
-## Empacotamento Windows
+Hardware details are queried through Windows Management Instrumentation (WMI). The application reports the fields actually returned by the system and does not estimate dedicated VRAM from shared memory. The Jasper Lake label is inferred only for a CPU model matching Intel N5100. GPU filtering is based on model-name heuristics and should not be treated as authoritative device classification.
 
-- `electron-builder` usa alvo NSIS x64, nome de produto VKxd Launcher e diretório `release/`. O workflow de CI roda em `windows-latest` e envia o instalador como artefato, sem publicar release ou assinar. Fonte: [electron-builder Windows](https://www.electron.build/win).
-- O workflow usa ações oficiais do GitHub Actions: [`checkout`](https://github.com/actions/checkout), [`setup-node`](https://github.com/actions/setup-node), [`upload-artifact`](https://github.com/actions/upload-artifact) e [`pnpm/action-setup`](https://github.com/pnpm/action-setup).
+Recommendations are informational heuristics. They do not test Vulkan, drivers, a game's API, compatibility, stability, or performance.
 
-## Gráficos e compatibilidade
+## Public catalog and profiles
 
-- DXVK oficial implementa Direct3D 8–11 sobre Vulkan: [releases](https://github.com/doitsujin/dxvk/releases) e [repositório](https://github.com/doitsujin/DXVK).
-- VKD3D-Proton implementa Direct3D 12 sobre Vulkan e exige recursos Vulkan avançados, incluindo Vulkan 1.3; seu foco principal é Proton/Wine: [releases](https://github.com/HansKristian-Work/vkd3d-proton/releases) e [README](https://github.com/HansKristian-Work/vkd3d-proton/blob/master/README.md).
-- O Mesa Dozen 26.3.1 revisto no trabalho anterior declara Vulkan 1.1.363; não equivale a Vulkan 1.4 nem confirma funcionamento numa GPU específica.
-- Exemplos de forks fornecidos pelo usuário: [DXVK GPLAsync — Ph42oN](https://gitlab.com/Ph42oN/dxvk-gplasync) e [DXVK async — Sporif](https://github.com/Sporif/dxvk-async/releases). São fontes comunitárias, não releases oficiais do DXVK.
-- Versões e seleção no perfil são metadados/preferências locais. O app não injeta nem copia DLLs para pastas de jogos e não afirma compatibilidade, Vulkan funcional ou desempenho.
+The catalog queries public GitHub/GitLab release APIs over HTTPS. Release tags and assets come from those APIs; the app does not invent version numbers. Release metadata lookup is distinct from downloading or applying a package. User-added sources are limited to supported public repository URL forms.
+
+DXVK HUD, async, and state-cache options are per-game preferences. When launching a game, the app can pass `DXVK_HUD=fps`, `DXVK_ASYNC=1`, and `DXVK_STATE_CACHE=1` according to the selected DXVK profile. These variables do not install DLLs or guarantee that a selected build recognizes them. They are not passed as DXVK options for VKD3D-Proton.
+
+A release asset must be associated with a game's profile before an explicit apply action. The selected graphics layer and asset association must remain consistent; a stale association must be reselected before applying. Review the layer association logic when changing profile or catalog flows.
+
+## Applying and restoring packages
+
+DLL application and restoration are separate, user-confirmed operations. Download size is bounded; archive formats and expanded-entry/size limits are constrained; archive paths are checked against traversal; executable PE architecture is inspected; and only an explicit allowlist of DLL names is eligible for the game's directory. SHA-256 is checked when published by the release source, but a hash does not establish that a binary is safe.
+
+Existing files are backed up and local install state records hashes. During update or restoration, files changed since the launcher's last recorded operation are treated as conflicts and preserved rather than overwritten automatically. These mechanisms reduce accidental overwrites; they do not prove a third-party package is benign or compatible.
+
+Replacing game DLLs can break a game, violate its terms, trigger anti-cheat, or lead to suspension or a ban. Users must confirm that their game publisher permits the change, and should not apply layers to protected games unless explicitly allowed.
+
+## Build and verification
+
+The project targets `net10.0-windows` and uses WPF. The native Windows Actions workflow runs unit tests, builds/publishes the application, and checks that the main window appears with the expected title and answers a `WM_NULL` responsiveness probe. This smoke gate does not exercise every control or establish runtime behavior for catalog, hardware, profile persistence, DLL operations, or games.
+
+See [`README.md`](README.md) for build commands, workflow artifact details, and user-facing limitations. The branch does not include a repository-wide license; dependencies retain their upstream licenses.

@@ -41,7 +41,7 @@ The log keeps a current file and one rotated copy. Logging failures do not stop 
 
 Built-in sources include the official DXVK and VKD3D-Proton repositories plus the supplied Ph42oN DXVK GPLAsync and Sporif DXVK async examples. You can add public HTTPS GitHub or GitLab repositories. Release tags and assets come from the repositories' public release APIs; the launcher does not invent versions. Network errors, rate limits, private repositories, or projects without published releases can leave the lists empty.
 
-Select a game's graphics layer, release, and downloadable asset, then associate that asset with the selected game's profile. Choosing an asset does not install it. DXVK HUD, async, and cache controls are DXVK-only settings; the launcher passes their environment variables only when it starts a game. Their behavior depends on the selected DLL build and is not guaranteed. These controls are not applied to VKD3D-Proton.
+Select a game's graphics layer, release, and downloadable asset, then associate that asset with the selected game's profile. The profile records the layer at association time; applying is blocked if the selected layer no longer matches, so re-associate an asset after changing layers. Choosing an asset does not install it. DXVK HUD, async, and cache controls are DXVK-only settings; the launcher passes their environment variables only when it starts a game. Their behavior depends on the selected DLL build and is not guaranteed. These controls are not applied to VKD3D-Proton.
 
 ## Hardware inventory
 
