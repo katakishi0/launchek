@@ -15,10 +15,9 @@ This branch, `electron`, contains the Electron/Vite implementation source. The i
 ## Features
 
 - Add a Windows `.exe` through the desktop file picker, launch it, mark it as a favorite, and review launch history and recent games.
-- View CPU, operating system, RAM, and detected graphics controllers in the Windows app. VRAM is shown only when reported; no VRAM estimate is invented. Integrated graphics are omitted from the primary list when a discrete GPU is detected. Codename inference is limited to declared model mappings.
-- Save per-game preferences for Direct3D API, graphics layer, release source, DXVK HUD, shader-cache, and experimental async options. These preferences do not prove Vulkan support or game compatibility.
-- Browse public DXVK and VKD3D-Proton release sources, review supplied Ph42oN DXVK GPLAsync and Sporif DXVK async examples, and inspect public tags for supported GitHub/GitLab repositories.
-- View hardware-based recommendations as heuristics only, not compatibility tests, performance measurements, or automatic system changes.
+- Use a responsive dark/neon interface with a vertical sidebar, broad search, manually managed library, favorites, launch history, settings, and useful empty states. No games, news, or hardware metrics are fabricated or inserted.
+- Configure an optional free-text `dxvk.conf` independently for each game. The file starts empty and is preserved as written. When explicitly enabled, the launcher writes it under application data and sets `DXVK_CONFIG_FILE` only for that game's process; it does not install DXVK or alter the game directory.
+- Check the public `katakishi0/launchek` GitHub releases and tags on startup and on demand in **Sobre**. Only `electron-beta.*` tags are considered. The app reports and links to a real release, but never installs an update silently.
 
 ## Download and install
 
@@ -27,7 +26,7 @@ This branch, `electron`, contains the Electron/Vite implementation source. The i
 3. Run the included NSIS installer and open **VKxd Launcher** from the Start menu or desktop shortcut.
 4. Choose **Adicionar jogo**. In desktop mode, this immediately opens the native file picker; select the game's executable to add it. The app then opens the library view. The browser demo cannot launch executables.
 
-The workflow's smoke gate checks the packaged renderer dashboard and bridge before upload. It is not an end-to-end test of adding or launching a game, profile persistence, release queries, or Windows hardware APIs. Artifacts expire after 30 days.
+The workflow's smoke gate checks the packaged renderer dashboard and bridge before upload. It is not an end-to-end test of adding or launching a game, GitHub update availability, or Windows-specific process behavior. Artifacts expire after 30 days.
 
 ## Build from source
 
@@ -57,15 +56,15 @@ The installer is written under `release/`. The GitHub Actions workflow also supp
 
 ## Important limits and safety
 
-This Electron version does **not** download, install, apply, or restore game DLLs; it does not inject code into a process or pass the saved graphics-profile preferences to the launched game. Selecting DXVK, VKD3D-Proton, a release, HUD, async, or cache option only saves local preference data. Launching a game opens the executable selected by the user.
+This Electron version does **not** download, install, or restore game DLLs and does not inject code into a process. The DXVK profile only supplies a configuration-file path to the selected game's process when explicitly enabled; it requires a separately installed, loadable DXVK build. An empty `dxvk.conf` uses DXVK defaults. No other graphics-layer options are applied by the launcher.
 
 The launcher does not install or replace graphics drivers, verify a Vulkan ICD, test a game's API, or establish compatibility. VKD3D-Proton is primarily focused on Proton/Wine; Windows behavior depends on the game and driver. Community forks are third-party software. Review their source, license, and risks. Modifying game files or using third-party graphics components may violate game terms, trigger anti-cheat, or result in suspension or a ban; this branch does not perform DLL modification.
 
 ## Troubleshooting
 
-- **The window is blank:** use a recent artifact from a successful workflow run for this branch. The packaged smoke predicate checks the dashboard heading/root, navigation count, desktop bridge, stylesheet, and hero background; it does not prove every feature works.
-- **No release tags appear:** confirm that the repository is public and contains releases. Network access, API rate limits, and repositories without published releases can prevent results.
-- **Hardware values are missing:** the app reports only values exposed by Windows and its inventory library. It does not estimate VRAM or infer an unrecognized codename.
+- **The window is blank:** use a recent artifact from a successful workflow run for this branch. The smoke check verifies the rendered empty-library home, navigation, desktop bridge, stylesheet, and hero.
+- **Update check fails:** check network access and GitHub availability. Failed or timed-out requests leave the interface usable; no download or installation is attempted.
+- **DXVK settings have no effect:** confirm DXVK is independently installed and loaded by the game. `DXVK_CONFIG_FILE` only points DXVK to the per-game config and does not install or activate the layer.
 - **A game does not start:** check the selected executable and its permissions. The launcher does not modify game files or graphics drivers.
 
 ## Credits and license

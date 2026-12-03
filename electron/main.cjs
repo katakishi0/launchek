@@ -4,11 +4,14 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const si = require('systeminformation');
+const { createRequire } = require('node:module');
+const packageJson = createRequire(__filename)('../package.json');
 
 const isDev = process.argv.includes('--dev');
 const isSmoke = process.argv.includes('--smoke');
 const storePath = () => path.join(app.getPath('userData'), 'library.json');
 let mainWindow;
+const isSafeGameId = (value) => typeof value === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(value);
 
 async function readGames() {
   try {
@@ -16,6 +19,62 @@ async function readGames() {
     return Array.isArray(data.games) ? data.games : [];
   } catch {
     return [];
+  }
+}
+
+async function readDxvkConfig(gameId) {
+  if (typeof gameId !== 'string' || !/^[a-zA-Z0-9-]{1,80}$/.test(gameId)) return '';
+  try { return await fs.readFile(path.join(app.getPath('userData'), 'profiles', gameId, 'dxvk.conf'), 'utf8'); } catch { return null; }
+}
+
+async function writeDxvkConfig(gameId, content) {
+  if (!isSafeGameId(gameId)) throw new Error('Identificador de jogo inválido.');
+  if (typeof content !== 'string' || content.length > 32768) throw new Error('A configuração DXVK excede o limite de 32 KB.');
+  const file = path.join(app.getPath('userData'), 'profiles', gameId, 'dxvk.conf');
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, content, 'utf8');
+  return true;
+}
+
+async function checkLauncherUpdate() {
+  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'VKxd-Launcher' };
+  const urls = ['https://api.github.com/repos/katakishi0/launchek/releases?per_page=100'];
+  try {
+    const payloads = await Promise.all(urls.map(async (url) => {
+      const response = await fetch(url, { headers, signal: AbortSignal.timeout(9000) });
+      if (!response.ok) throw new Error(`GitHub respondeu HTTP ${response.status}.`);
+      return response.json();
+    }));
+    const versionParts = (value) => {
+      if (typeof value !== 'string' || !/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){0,3}$/.test(value)) return null;
+      const parts = value.split('.').map(Number);
+      return parts.every(Number.isSafeInteger) ? parts : null;
+    };
+    const compare = (aa, bb) => {
+      for (let i = 0; i < Math.max(aa.length, bb.length); i++) {
+        const difference = (aa[i] || 0) - (bb[i] || 0);
+        if (difference) return difference;
+      }
+      return 0;
+    };
+    const current = String(packageJson.version);
+    const currentParts = versionParts(current);
+    const candidates = new Map();
+    for (const item of payloads[0]) {
+      const tag = String(item.tag_name || '').trim();
+      const match = tag.match(/^electron-beta\.(\d+(?:\.\d+){0,3})$/i);
+      if (!match) continue;
+      const version = versionParts(match[1]);
+      if (!version) continue;
+      const url = item.html_url;
+      if (typeof url !== 'string' || !/^https:\/\/github\.com\/katakishi0\/launchek\//i.test(url)) continue;
+      candidates.set(tag, { tag, url, version });
+    }
+    const newer = currentParts ? [...candidates.values()].filter((release) => compare(release.version, currentParts) > 0).sort((a, b) => compare(b.version, a.version)) : [];
+    const latest = newer[0];
+    return { ok: true, current, update: latest ? { tag: latest.tag, url: latest.url } : null, checkedAt: Date.now() };
+  } catch (error) {
+    return { ok: false, current: String(packageJson.version), message: error?.name === 'TimeoutError' ? 'A consulta ao GitHub expirou.' : 'Não foi possível consultar atualizações no GitHub agora.' };
   }
 }
 
@@ -59,9 +118,10 @@ async function readHardware() {
     const visibleControllers = discrete.length ? discrete : controllers;
     const brand = String(cpu.brand || '').trim();
     const codename = /\bN5100\b/i.test(brand) ? 'Jasper Lake (inferido pelo modelo)' : null;
+    const platformName = ({ win32: 'Windows', linux: 'Linux', darwin: 'macOS' })[process.platform] || process.platform;
     return {
       available: true,
-      source: 'systeminformation / Windows',
+      source: `systeminformation / ${platformName}`,
       os: [os.distro, os.release].filter(Boolean).join(' ') || 'Windows',
       cpu: {
         manufacturer: String(cpu.manufacturer || '').trim() || 'Fabricante não identificado',
@@ -123,7 +183,7 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1420,
     height: 900,
-    minWidth: 980,
+    minWidth: 680,
     minHeight: 640,
     frame: false,
     backgroundColor: '#080d18',
@@ -184,27 +244,33 @@ async function smokeRenderer(windowInstance) {
   while (Date.now() < deadline) {
     if (windowInstance.isDestroyed()) break;
     try {
-      const state = await windowInstance.webContents.executeJavaScript(`(() => {
+      const state = await windowInstance.webContents.executeJavaScript(`(async () => {
         const root = document.querySelector('#app');
         const hero = document.querySelector('.hero');
         const heading = hero?.querySelector('h1');
+        const heroBackground = hero ? getComputedStyle(hero).backgroundImage : 'none';
         return {
           title: document.title,
           rootChildren: root?.children.length || 0,
           heading: heading?.innerText || heading?.textContent || '',
           navigationItems: document.querySelectorAll('.nav-item').length,
+          emptyText: document.querySelector('.empty-state')?.textContent || '',
+          emptyPages: await (async () => { const result = {}; for (const page of ['games','library','favorites','history','downloads','system','settings','about']) { document.querySelector('[data-nav="' + page + '"]')?.click(); await new Promise(r => setTimeout(r, 25)); result[page] = document.querySelector('.main-scroll')?.innerText || ''; } document.querySelector('[data-nav="home"]')?.click(); return result; })(),
           desktopBridge: window.vkxdDesktop?.isDesktop === true,
+          safeBridgeMethods: ['listGames','addGame','removeGame','launchGame','readDxvkConfig','writeDxvkConfig','checkUpdate','fetchReleases','readHardware'].every(name => typeof window.vkxdDesktop?.[name] === 'function'),
           stylesheetCount: document.styleSheets.length,
-          heroBackground: hero ? getComputedStyle(hero).backgroundImage : 'none',
+          heroBackground,
         };
       })()`);
       lastState = JSON.stringify(state);
       if (
         state.title === 'VKxd Launcher' &&
         state.rootChildren > 0 &&
-        state.heading.includes('SEUS JOGOS') &&
-        state.navigationItems >= 7 &&
-        state.desktopBridge &&
+        state.heading.includes('Seus jogos') &&
+        state.emptyText.includes('Sua biblioteca está vazia') &&
+        state.navigationItems === 9 &&
+        Object.entries(state.emptyPages).every(([page, text]) => page === 'about' ? text.includes('VKxd Launcher') : page === 'settings' ? text.includes('Adicione um jogo') : page === 'downloads' ? text.includes('Catálogo DXVK / VKD3D-Proton') : page === 'system' ? text.includes('Meu sistema') && text.includes('Hardware detectado') : text.includes('Nada por aqui ainda')) &&
+        state.desktopBridge && state.safeBridgeMethods &&
         state.stylesheetCount > 0 &&
         state.heroBackground !== 'none'
       ) {
@@ -248,7 +314,10 @@ ipcMain.handle('vkxd:games:remove', async (_event, gameId) => {
   await writeGames(updated);
   return updated;
 });
-ipcMain.handle('vkxd:games:launch', async (_event, gameId) => {
+ipcMain.handle('vkxd:dxvk:config:read', (_event, gameId) => readDxvkConfig(gameId));
+ipcMain.handle('vkxd:dxvk:config:write', (_event, gameId, content) => writeDxvkConfig(gameId, content));
+ipcMain.handle('vkxd:update:check', () => checkLauncherUpdate());
+ipcMain.handle('vkxd:games:launch', async (_event, gameId, profile = {}) => {
   const games = await readGames();
   const game = games.find((entry) => entry.id === gameId);
   if (!game || typeof game.path !== 'string') return { ok: false, message: 'Jogo não encontrado na biblioteca.' };
@@ -258,7 +327,13 @@ ipcMain.handle('vkxd:games:launch', async (_event, gameId) => {
     return { ok: false, message: 'O executável não está mais nesse caminho. Remova-o e adicione-o novamente.' };
   }
   try {
-    const child = spawn(game.path, [], { cwd: path.dirname(game.path), detached: true, stdio: 'ignore' });
+    const env = { ...process.env };
+    delete env.DXVK_CONFIG_FILE;
+    if (profile?.dxvkEnabled === true && isSafeGameId(game.id)) {
+      const configFile = path.join(app.getPath('userData'), 'profiles', game.id, 'dxvk.conf');
+      env.DXVK_CONFIG_FILE = configFile;
+    }
+    const child = spawn(game.path, [], { cwd: path.dirname(game.path), detached: true, stdio: 'ignore', env });
     child.once('error', () => {});
     child.unref();
     game.lastPlayedAt = Date.now();
