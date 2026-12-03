@@ -29,7 +29,7 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 Name: "desktopicon"; Description: "Criar atalho na área de trabalho"; GroupDescription: "Atalhos adicionais:"; Flags: unchecked
 
 [Files]
-Source: "bin\Release\net10.0-windows\win-x64\publish\VKxd.Launcher.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\bin\Release\net10.0-windows\win-x64\publish\VKxd.Launcher.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\VKxd Launcher — Windows nativo (WPF)"; Filename: "{app}\{#AppExeName}"
