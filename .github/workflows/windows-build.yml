@@ -48,6 +48,35 @@ jobs:
           if ($output -notmatch 'SMOKE_OK ') { throw "Packaged renderer did not report a successful smoke: $output" }
           if ($null -ne $LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "Packaged renderer smoke exited with code $LASTEXITCODE" }
 
+      - name: Package portable Windows ZIP
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $portableRoot = Join-Path $env:GITHUB_WORKSPACE 'release\portable'
+          if (Test-Path $portableRoot) { Remove-Item $portableRoot -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $portableRoot | Out-Null
+          Copy-Item -Path (Join-Path $env:GITHUB_WORKSPACE 'release\win-unpacked\*') -Destination $portableRoot -Recurse -Force
+          @'
+          VKxd Launcher — Electron Portable
+
+          Extract this ZIP to a folder and run "VKxd Launcher.exe". No installer is required.
+          Keep the extracted files together. This build targets Windows x64.
+          '@ | Set-Content -Path (Join-Path $portableRoot 'README-PORTABLE.txt') -Encoding utf8
+          $portableZip = "release\VKxd-Launcher-Electron-$version-x64-Portable.zip"
+          Compress-Archive -Path (Join-Path $portableRoot '*') -DestinationPath $portableZip -CompressionLevel Optimal
+          $digest = (Get-FileHash -LiteralPath $portableZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  $(Split-Path $portableZip -Leaf)" | Set-Content -Path "$portableZip.sha256.txt" -Encoding ascii
+
+      - name: Upload portable ZIP and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: VKxd-Launcher-Electron-Windows-Portable-${{ github.sha }}
+          path: |
+            release/*-Portable.zip
+            release/*-Portable.zip.sha256.txt
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Package Windows installer
         run: pnpm exec electron-builder --win nsis --x64 --publish never
 
