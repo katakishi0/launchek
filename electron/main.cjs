@@ -265,6 +265,7 @@ async function smokeRenderer(windowInstance) {
           }
           return result;
         })();
+        const aboutVersion = document.querySelector('.version-pill')?.textContent.trim() || '';
         const themes = await (async () => {
           const result = {};
           document.querySelector('[data-nav="settings"]')?.click();
@@ -349,7 +350,7 @@ async function smokeRenderer(windowInstance) {
         return {
           title: document.title,
           rootChildren: root?.children.length || 0,
-          aboutVersion: document.querySelector('.version-pill')?.textContent.trim() || '',
+          aboutVersion,
           heading: initialHeading,
           navigationItems: document.querySelectorAll('.nav-item').length,
           emptyText: initialEmptyText,
