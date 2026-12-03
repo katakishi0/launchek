@@ -35,6 +35,37 @@ jobs:
         shell: pwsh
         run: ./NativePython/scripts/windows-smoke.ps1 ./dist/vkxd-launcher-python.exe
 
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build and smoke test per-user installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path installer-output | Out-Null
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc '/Qp' ("/O{0}\installer-output" -f $env:GITHUB_WORKSPACE) 'NativePython/installer/VKxd-Python.iss'
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup exited with code $LASTEXITCODE" }
+          $installer = Join-Path $env:GITHUB_WORKSPACE 'installer-output\VKxd-Launcher-Native-Python-beta.1-x64-Setup.exe'
+          $installDir = Join-Path $env:TEMP 'VKxdPythonInstallerSmoke'
+          if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
+          $arguments = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR="{0}"' -f $installDir
+          $install = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Python installer exited with code $($install.ExitCode)" }
+          & (Join-Path $env:GITHUB_WORKSPACE 'NativePython/scripts/windows-smoke.ps1') (Join-Path $installDir 'vkxd-launcher-python.exe')
+          $digest = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  $(Split-Path $installer -Leaf)" | Set-Content -Path "$installer.sha256.txt" -Encoding ascii
+
+      - name: Upload native installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: VKxd-Launcher-Native-Python-Setup-${{ github.sha }}
+          path: |
+            installer-output/*.exe
+            installer-output/*.sha256.txt
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload native executable
         uses: actions/upload-artifact@v4
         with:
