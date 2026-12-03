@@ -112,12 +112,11 @@ jobs:
       - name: Generate installer checksum
         shell: pwsh
         run: |
-          $installers = @(Get-ChildItem -LiteralPath 'release' -Filter '*.exe' -File | Where-Object { $_.Name -notlike '*Portable*' })
-          if ($installers.Count -ne 1) { throw "Expected exactly one Windows installer; found $($installers.Count)." }
-          foreach ($installer in $installers) {
-            $digest = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$digest  $($installer.Name)" | Set-Content -Path "$($installer.FullName).sha256.txt" -Encoding ascii
-          }
+          $version = '${{ steps.version.outputs.version }}'
+          $installer = Join-Path $env:GITHUB_WORKSPACE "release\VKxd-Launcher-$version-x64.exe"
+          if (-not (Test-Path -LiteralPath $installer)) { throw "Expected installer not found: $installer" }
+          $digest = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  $(Split-Path $installer -Leaf)" | Set-Content -Path "$installer.sha256.txt" -Encoding ascii
 
       - name: Validate all release assets and checksums
         id: assets
@@ -125,13 +124,12 @@ jobs:
         run: |
           $version = '${{ steps.version.outputs.version }}'
           $portable = Join-Path $env:GITHUB_WORKSPACE "release\VKxd-Launcher-Electron-$version-x64-Portable.zip"
-          $installers = @(Get-ChildItem -LiteralPath 'release' -Filter '*.exe' -File | Where-Object { $_.Name -notlike '*Portable*' })
-          if ($installers.Count -ne 1) { throw "Expected exactly one Windows installer; found $($installers.Count)." }
+          $installer = Join-Path $env:GITHUB_WORKSPACE "release\VKxd-Launcher-$version-x64.exe"
+          if (-not (Test-Path -LiteralPath $installer)) { throw "Expected installer not found: $installer" }
           if (-not (Test-Path -LiteralPath $portable)) { throw "Portable package is missing: $portable" }
-          $installer = $installers[0]
           $pairs = @(
             @{ File = $portable; Sidecar = "$portable.sha256.txt" },
-            @{ File = $installer.FullName; Sidecar = "$($installer.FullName).sha256.txt" }
+            @{ File = $installer; Sidecar = "$installer.sha256.txt" }
           )
           foreach ($pair in $pairs) {
             if (-not (Test-Path -LiteralPath $pair.Sidecar)) { throw "SHA-256 sidecar is missing: $($pair.Sidecar)" }
@@ -140,8 +138,8 @@ jobs:
             if ($expected -ne $actual) { throw "SHA-256 mismatch for $($pair.File)." }
           }
           $assetNames = @(
-            (Split-Path $installer.FullName -Leaf),
-            (Split-Path "$($installer.FullName).sha256.txt" -Leaf),
+            (Split-Path $installer -Leaf),
+            (Split-Path "$installer.sha256.txt" -Leaf),
             (Split-Path $portable -Leaf),
             (Split-Path "$portable.sha256.txt" -Leaf)
           )
@@ -156,10 +154,11 @@ jobs:
           draft: true
           prerelease: false
           files: |
-            release/*.exe
-            release/*.exe.sha256.txt
-            release/*-Portable.zip
-            release/*-Portable.zip.sha256.txt
+            release/VKxd-Launcher-${{ steps.version.outputs.version }}-x64.exe
+            release/VKxd-Launcher-${{ steps.version.outputs.version }}-x64.exe.sha256.txt
+            release/VKxd-Launcher-Electron-${{ steps.version.outputs.version }}-x64-Portable.zip
+            release/VKxd-Launcher-Electron-${{ steps.version.outputs.version }}-x64-Portable.zip.sha256.txt
+          fail_on_unmatched_files: true
           body: |
             Stable Windows x64 release of VKxd Launcher Electron.
 
