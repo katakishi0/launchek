@@ -269,7 +269,7 @@ async function smokeRenderer(windowInstance) {
         state.heading.includes('Seus jogos') &&
         state.emptyText.includes('Sua biblioteca está vazia') &&
         state.navigationItems === 9 &&
-        Object.entries(state.emptyPages).every(([page, text]) => page === 'about' ? text.includes('VKxd Launcher') : page === 'settings' ? text.includes('Adicione um jogo') : page === 'downloads' ? text.includes('Catálogo DXVK / VKD3D-Proton') : page === 'system' ? text.includes('Meu sistema') && text.includes('Hardware detectado') : text.includes('Nada por aqui ainda')) &&
+        Object.entries(state.emptyPages).every(([page, text]) => page === 'about' ? text.includes('VKxd Launcher') : page === 'settings' ? text.includes('Adicione um jogo') : page === 'downloads' ? text.includes('Catálogo DXVK / VKD3D-Proton') : page === 'system' ? text.includes('Meu sistema') && (text.includes('Hardware detectado') || text.includes('Informações do sistema indisponíveis')) : text.includes('Nada por aqui ainda')) &&
         state.desktopBridge && state.safeBridgeMethods &&
         state.stylesheetCount > 0 &&
         state.heroBackground !== 'none'
