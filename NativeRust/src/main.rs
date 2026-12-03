@@ -19,6 +19,51 @@ const PANEL: Color32 = Color32::from_rgb(16, 26, 42);
 const MUTED: Color32 = Color32::from_rgb(148, 166, 190);
 const WARN: Color32 = Color32::from_rgb(238, 199, 117);
 
+fn draw_brand_mark(ui: &mut egui::Ui) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(38.0), egui::Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, CornerRadius::same(9), Color32::from_rgb(18, 42, 62));
+    painter.rect_stroke(
+        rect,
+        CornerRadius::same(9),
+        Stroke::new(1.4_f32, ACCENT),
+        egui::StrokeKind::Inside,
+    );
+    let ink = Color32::from_rgb(115, 224, 255);
+    let s = 2.4_f32;
+    let left = rect.left() + 10.0;
+    let mid = rect.center().x;
+    let right = rect.right() - 9.0;
+    let top = rect.top() + 9.0;
+    let bottom = rect.bottom() - 9.0;
+    painter.line_segment(
+        [egui::pos2(left, top), egui::pos2(mid - 1.0, bottom)],
+        Stroke::new(s, ink),
+    );
+    painter.line_segment(
+        [egui::pos2(mid - 1.0, bottom), egui::pos2(mid + 5.0, top)],
+        Stroke::new(s, ink),
+    );
+    painter.line_segment(
+        [egui::pos2(mid + 7.0, top), egui::pos2(mid + 7.0, bottom)],
+        Stroke::new(s, ink),
+    );
+    painter.line_segment(
+        [
+            egui::pos2(mid + 7.0, rect.center().y),
+            egui::pos2(right, top + 1.0),
+        ],
+        Stroke::new(s, ink),
+    );
+    painter.line_segment(
+        [
+            egui::pos2(mid + 7.0, rect.center().y),
+            egui::pos2(right, bottom - 1.0),
+        ],
+        Stroke::new(s, ink),
+    );
+}
+
 fn main() {
     install_crash_reporting();
     if let Err(error) = run_app() {
@@ -92,8 +137,12 @@ struct GameEntry {
     id: String,
     title: String,
     path: PathBuf,
+    #[serde(default)]
     added_at: String,
+    #[serde(default)]
     last_played: Option<String>,
+    #[serde(default)]
+    favorite: bool,
     #[serde(default)]
     profile: GraphicsProfile,
 }
@@ -181,9 +230,14 @@ enum WorkerMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Page {
+    Home,
     Library,
+    Favorites,
+    History,
+    Profiles,
     System,
     Catalog,
+    About,
 }
 
 struct LauncherApp {
@@ -191,6 +245,8 @@ struct LauncherApp {
     store: Store,
     selected_game: Option<String>,
     page: Page,
+    search: String,
+    sort_alpha: bool,
     hardware: Option<HardwareInfo>,
     hardware_pending: bool,
     source_url: String,
@@ -231,7 +287,9 @@ impl LauncherApp {
             store_path,
             store,
             selected_game: None,
-            page: Page::Library,
+            page: Page::Home,
+            search: String::new(),
+            sort_alpha: false,
             hardware: None,
             hardware_pending: false,
             source_url: "https://github.com/Sporif/dxvk-async".into(),
@@ -353,6 +411,10 @@ impl LauncherApp {
         self.store.games.iter().position(|game| &game.id == id)
     }
 
+    fn visible_game_ids(&self) -> Vec<String> {
+        filter_game_ids(&self.store.games, self.page, &self.search, self.sort_alpha)
+    }
+
     fn add_game(&mut self) {
         let Some(path) = rfd::FileDialog::new()
             .add_filter("Executáveis Windows", &["exe"])
@@ -380,6 +442,7 @@ impl LauncherApp {
                 path,
                 added_at: now_stamp(),
                 last_played: None,
+                favorite: false,
                 profile: GraphicsProfile::default(),
             },
         );
@@ -583,6 +646,34 @@ impl LauncherApp {
     }
 }
 
+fn filter_game_ids(games: &[GameEntry], page: Page, search: &str, sort_alpha: bool) -> Vec<String> {
+    let query = search.trim().to_lowercase();
+    let mut visible: Vec<&GameEntry> = games
+        .iter()
+        .filter(|game| {
+            let page_match = match page {
+                Page::Favorites => game.favorite,
+                Page::History => game.last_played.is_some(),
+                _ => true,
+            };
+            page_match
+                && (query.is_empty()
+                    || game.title.to_lowercase().contains(&query)
+                    || game.path.to_string_lossy().to_lowercase().contains(&query))
+        })
+        .collect();
+    if sort_alpha {
+        visible.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
+    } else {
+        visible.sort_by(|a, b| {
+            b.last_played
+                .cmp(&a.last_played)
+                .then_with(|| b.added_at.cmp(&a.added_at))
+        });
+    }
+    visible.into_iter().map(|game| game.id.clone()).collect()
+}
+
 impl eframe::App for LauncherApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_workers();
@@ -594,19 +685,26 @@ impl eframe::App for LauncherApp {
             )
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
+                    draw_brand_mark(ui);
                     ui.vertical(|ui| {
                         ui.label(
                             RichText::new("VKxd Launcher")
-                                .font(FontId::proportional(25.0))
+                                .font(FontId::proportional(23.0))
                                 .strong()
                                 .color(Color32::WHITE),
                         );
                         ui.label(
-                            RichText::new("APLICATIVO DESKTOP NATIVO · RUST + EGUI · SEM WEBVIEW")
-                                .size(10.0)
+                            RichText::new("APLICATIVO DESKTOP NATIVO · RUST · SEM WEBVIEW")
+                                .size(9.0)
                                 .color(ACCENT),
                         );
                     });
+                    ui.add_space(20.0);
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.search)
+                            .desired_width(250.0)
+                            .hint_text("Buscar jogos pelo nome ou caminho…"),
+                    );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let color = if self.status_error {
                             Color32::from_rgb(255, 151, 161)
@@ -624,10 +722,15 @@ impl eframe::App for LauncherApp {
             ui.add_space(10.0);
             ui.label(RichText::new("MENU").size(10.0).strong().color(MUTED));
             ui.add_space(8.0);
+            nav_button(ui, &mut self.page, Page::Home, "⌂   Início");
             nav_button(ui, &mut self.page, Page::Library, "▦   Minha biblioteca");
+            nav_button(ui, &mut self.page, Page::Favorites, "☆   Favoritos");
+            nav_button(ui, &mut self.page, Page::History, "◷   Histórico");
+            nav_button(ui, &mut self.page, Page::Profiles, "⚙   Perfis gráficos");
+            nav_button(ui, &mut self.page, Page::Catalog, "⌘   Catálogo");
             nav_button(ui, &mut self.page, Page::System, "◉   Meu sistema");
-            nav_button(ui, &mut self.page, Page::Catalog, "⌘   Catálogo de forks");
-            ui.add_space(22.0);
+            nav_button(ui, &mut self.page, Page::About, "ⓘ   Sobre e ajuda");
+            ui.add_space(14.0);
             ui.separator();
             ui.add_space(8.0);
             ui.label(RichText::new("SOBRE ESTA VERSÃO").size(9.0).strong().color(ACCENT));
@@ -641,9 +744,13 @@ impl eframe::App for LauncherApp {
                     .inner_margin(egui::Margin::symmetric(18, 16)),
             )
             .show(ctx, |ui| match self.page {
-                Page::Library => self.draw_library(ui),
+                Page::Home => self.draw_home(ui),
+                Page::Library | Page::Favorites | Page::History | Page::Profiles => {
+                    self.draw_library(ui)
+                }
                 Page::System => self.draw_system(ui),
                 Page::Catalog => self.draw_catalog(ui),
+                Page::About => self.draw_about(ui),
             });
         if self.hardware_pending || self.release_pending || self.installer_pending {
             ctx.request_repaint_after(Duration::from_millis(150));
@@ -652,15 +759,136 @@ impl eframe::App for LauncherApp {
 }
 
 impl LauncherApp {
+    fn draw_home(&mut self, ui: &mut egui::Ui) {
+        ui.label(
+            RichText::new("PAINEL DO SEU PC")
+                .size(10.0)
+                .strong()
+                .color(ACCENT),
+        );
+        ui.heading("Início");
+        ui.label(
+            RichText::new("Sua biblioteca local, organizada do seu jeito.")
+                .size(11.0)
+                .color(MUTED),
+        );
+        ui.add_space(12.0);
+        panel(ui, |ui| {
+            ui.label(
+                RichText::new("VKXD · CENTRAL DE JOGOS")
+                    .size(10.0)
+                    .strong()
+                    .color(ACCENT),
+            );
+            ui.add_space(8.0);
+            ui.label(
+                RichText::new("SEUS JOGOS. SEU PERFIL.")
+                    .font(FontId::proportional(28.0))
+                    .strong()
+                    .color(Color32::WHITE),
+            );
+            ui.label(RichText::new("Adicione seus executáveis e mantenha preferências gráficas por jogo. O launcher não modifica drivers do sistema.").size(12.0).color(MUTED));
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                if primary_button(ui, "＋  Adicionar um jogo").clicked() {
+                    self.add_game();
+                }
+                if ui.button("Abrir catálogo").clicked() {
+                    self.page = Page::Catalog;
+                }
+                if ui.button("Meu sistema").clicked() {
+                    self.page = Page::System;
+                }
+            });
+        });
+        ui.add_space(12.0);
+        let total = self.store.games.len();
+        let favorites = self.store.games.iter().filter(|game| game.favorite).count();
+        let played = self
+            .store
+            .games
+            .iter()
+            .filter(|game| game.last_played.is_some())
+            .count();
+        ui.columns(3, |columns| {
+            for (column, (label, count, note)) in columns.iter_mut().zip([
+                ("NA BIBLIOTECA", total, "jogos adicionados por você"),
+                ("FAVORITOS", favorites, "jogos marcados localmente"),
+                ("JOGADOS", played, "com registro de inicialização"),
+            ]) {
+                panel(column, |ui| {
+                    ui.label(RichText::new(label).size(9.0).strong().color(ACCENT));
+                    ui.label(
+                        RichText::new(count.to_string())
+                            .font(FontId::proportional(27.0))
+                            .strong(),
+                    );
+                    ui.label(RichText::new(note).size(10.0).color(MUTED));
+                });
+            }
+        });
+        ui.add_space(12.0);
+        panel(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Jogos recentes").size(16.0).strong());
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.small_button("Ver biblioteca →").clicked() {
+                        self.page = Page::Library;
+                    }
+                });
+            });
+            ui.label(RichText::new("A biblioteca começa vazia; nenhum jogo é incluído ou detectado automaticamente.").size(10.0).color(MUTED));
+            ui.add_space(8.0);
+            let ids = self.visible_game_ids();
+            if ids.is_empty() {
+                ui.label(RichText::new("Ainda não há jogos. Use “Adicionar um jogo” para escolher um executável local.").color(MUTED));
+            } else {
+                for id in ids.iter().take(5) {
+                    if let Some(game) = self.store.games.iter().find(|game| &game.id == id) {
+                        let label = if game.last_played.is_some() {
+                            format!("▶  {}  · iniciado pelo VKxd Launcher", game.title)
+                        } else {
+                            format!("＋  {}  · adicionado por você", game.title)
+                        };
+                        if ui.selectable_label(false, label).clicked() {
+                            self.selected_game = Some(id.clone());
+                            self.page = Page::Profiles;
+                        }
+                    }
+                }
+            }
+        });
+        ui.add_space(10.0);
+        ui.label(RichText::new("Segurança: perfis são locais. Aplicar e restaurar DLLs são ações separadas e sempre exigem confirmação; alterações podem causar falhas ou acionar anti-cheat.").size(10.0).color(WARN));
+    }
+
     fn draw_library(&mut self, ui: &mut egui::Ui) {
+        let (page_title, page_note) = match self.page {
+            Page::Favorites => ("Favoritos", "Jogos que você marcou como favoritos."),
+            Page::History => (
+                "Histórico",
+                "Último horário de inicialização registrado por jogo; não é um log de eventos completo.",
+            ),
+            Page::Profiles => (
+                "Perfis gráficos",
+                "Preferências locais independentes para cada jogo adicionado.",
+            ),
+            _ => (
+                "Meus jogos",
+                "Somente executáveis que você adicionou manualmente.",
+            ),
+        };
+        let visible_ids = self.visible_game_ids();
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                ui.heading("Minha biblioteca");
                 ui.label(
-                    RichText::new("Só aparecem aqui os executáveis que você adicionou.")
-                        .size(11.0)
-                        .color(MUTED),
+                    RichText::new("BIBLIOTECA LOCAL")
+                        .size(10.0)
+                        .strong()
+                        .color(ACCENT),
                 );
+                ui.heading(page_title);
+                ui.label(RichText::new(page_note).size(11.0).color(MUTED));
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if primary_button(ui, "＋  Adicionar jogo .exe").clicked() {
@@ -669,6 +897,24 @@ impl LauncherApp {
             });
         });
         ui.add_space(14.0);
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(format!("{} jogo(s) nesta lista", visible_ids.len()))
+                    .size(10.0)
+                    .color(MUTED),
+            );
+            if ui
+                .small_button(if self.sort_alpha {
+                    "Ordenar: A–Z"
+                } else {
+                    "Ordenar: recentes"
+                })
+                .clicked()
+            {
+                self.sort_alpha = !self.sort_alpha;
+            }
+        });
+        ui.add_space(7.0);
         ui.columns(2, |columns| {
             columns[0].set_min_width(275.0);
             panel(&mut columns[0], |ui| {
@@ -678,16 +924,24 @@ impl LauncherApp {
                     ui.add_space(18.0);
                     ui.label(RichText::new("Sua biblioteca está vazia.").strong());
                     ui.label(RichText::new("Use “Adicionar jogo .exe” para escolher o executável no seu computador.").size(11.0).color(MUTED));
+                } else if visible_ids.is_empty() {
+                    ui.add_space(18.0);
+                    ui.label(RichText::new("Nenhum jogo corresponde a esta lista ou busca.").strong());
+                    ui.label(RichText::new("Ajuste o texto de busca, marque jogos como favoritos ou inicie um jogo para criar histórico.").size(11.0).color(MUTED));
                 } else {
                     egui::ScrollArea::vertical().max_height(560.0).show(ui, |ui| {
-                        for game in &self.store.games {
+                        for game_id in &visible_ids {
+                            let Some(game) = self.store.games.iter().find(|game| &game.id == game_id) else { continue; };
                             let selected = self.selected_game.as_deref() == Some(&game.id);
-                            let response = ui.selectable_label(selected, RichText::new(&game.title).size(13.0));
+                            let favorite = if game.favorite { "★  " } else { "☆  " };
+                            let played = if game.last_played.is_some() { " · jogado" } else { " · adicionado" };
+                            let response = ui.selectable_label(selected, RichText::new(format!("{favorite}{}{played}", game.title)).size(12.0));
                             if response.clicked() { self.selected_game = Some(game.id.clone()); }
                         }
                     });
                 }
             });
+            let mut toggle_favorite = None;
             panel(&mut columns[1], |ui| {
                 let Some(index) = self.selected_game_index() else {
                     ui.label(RichText::new("Selecione um jogo").size(20.0).strong());
@@ -695,20 +949,23 @@ impl LauncherApp {
                     ui.label(RichText::new("Adicione um executável para manter jogos e perfis nesta biblioteca local.").color(MUTED));
                     return;
                 };
-                let game = &self.store.games[index];
-                ui.label(RichText::new(&game.title).size(21.0).strong());
+                let game_title = self.store.games[index].title.clone();
+                let game_path = self.store.games[index].path.display().to_string();
+                let game_id = self.store.games[index].id.clone();
+                let is_favorite = self.store.games[index].favorite;
+                ui.label(RichText::new(&game_title).size(21.0).strong());
                 ui.add_space(5.0);
-                ui.label(RichText::new(game.path.display().to_string()).size(10.0).color(MUTED));
+                ui.label(RichText::new(game_path).size(10.0).color(MUTED));
                 ui.add_space(13.0);
                 ui.horizontal(|ui| {
                     if primary_button(ui, "▶  Iniciar executável").clicked() { self.launch_selected(); }
+                    if ui.button(if is_favorite { "★  Remover favorito" } else { "☆  Favoritar" }).clicked() { toggle_favorite = Some(game_id.clone()); }
                     if ui.button("Remover da biblioteca").clicked() { self.remove_selected(); }
                 });
                 ui.add_space(10.0);
                 ui.separator();
                 ui.add_space(9.0);
                 ui.label(RichText::new("PERFIL GRÁFICO DESTE JOGO").size(10.0).strong().color(ACCENT));
-                let game_id = self.store.games[index].id.clone();
                 let (manifest_path, _) = self.integration_paths(&game_id);
                 let has_backup = installer::manifest_exists(&manifest_path);
                 let selected_release = self.selected_release.as_ref().and_then(|tag| self.releases.iter().find(|release| &release.tag == tag)).cloned();
@@ -779,6 +1036,12 @@ impl LauncherApp {
                 if apply_clicked { self.apply_selected_release(); }
                 if restore_clicked { self.restore_selected_game(); }
             });
+            if let Some(game_id) = toggle_favorite {
+                if let Some(game) = self.store.games.iter_mut().find(|game| game.id == game_id) {
+                    game.favorite = !game.favorite;
+                    self.save_store();
+                }
+            }
         });
     }
 
@@ -927,6 +1190,66 @@ impl LauncherApp {
                 }
                 ui.label(RichText::new("A seleção não baixa nada. O download e a aplicação só começam após confirmação na biblioteca.").size(10.0).color(WARN));
             });
+        });
+    }
+
+    fn draw_about(&mut self, ui: &mut egui::Ui) {
+        ui.label(
+            RichText::new("VKXD LAUNCHER")
+                .size(10.0)
+                .strong()
+                .color(ACCENT),
+        );
+        ui.heading("Sobre e ajuda");
+        ui.label(
+            RichText::new("Informações desta implementação nativa para Windows.")
+                .size(11.0)
+                .color(MUTED),
+        );
+        ui.add_space(12.0);
+        panel(ui, |ui| {
+            ui.horizontal(|ui| {
+                draw_brand_mark(ui);
+                ui.vertical(|ui| {
+                    ui.label(RichText::new("VKxd Launcher").size(22.0).strong());
+                    ui.label(RichText::new("Aplicativo desktop nativo · Rust + egui/wgpu · sem Electron ou WebView").size(10.0).color(MUTED));
+                });
+            });
+        });
+        ui.add_space(10.0);
+        panel(ui, |ui| {
+            ui.label(RichText::new("Biblioteca local").strong());
+            ui.label(RichText::new("A lista começa vazia. Você escolhe manualmente os arquivos .exe. Remover uma entrada não apaga o executável. Dados, favoritos e perfis são armazenados localmente.").size(11.0).color(MUTED));
+            ui.add_space(8.0);
+            ui.label(RichText::new("Histórico").strong());
+            ui.label(RichText::new("O histórico guarda o último horário de inicialização por jogo; não é um registro de cada execução.").size(11.0).color(MUTED));
+            ui.add_space(8.0);
+            ui.label(
+                RichText::new("DLLs, backups e anti-cheat")
+                    .strong()
+                    .color(WARN),
+            );
+            ui.label(RichText::new("Selecionar uma release não modifica o jogo. Aplicação e restauração são operações separadas, explícitas e confirmadas. Uma alteração pode causar falhas, violar termos do jogo, acionar anti-cheat ou resultar em suspensão/banimento. Não aplique camadas em jogos protegidos sem autorização do publicador.").size(11.0).color(MUTED));
+            ui.add_space(8.0);
+            ui.label(RichText::new("Drivers e compatibilidade").strong());
+            ui.label(RichText::new("O launcher não instala nem modifica drivers, não injeta código em processos, não verifica um ICD Vulkan e não garante compatibilidade ou desempenho. DXVK/VKD3D-Proton são primariamente voltados a Wine/Proton; no Windows, confira as orientações oficiais do jogo e do fabricante do driver.").size(11.0).color(MUTED));
+        });
+        ui.add_space(10.0);
+        panel(ui, |ui| {
+            ui.label(RichText::new("Fontes upstream").strong());
+            ui.hyperlink_to("DXVK oficial", "https://github.com/doitsujin/DXVK");
+            ui.hyperlink_to(
+                "VKD3D-Proton oficial",
+                "https://github.com/HansKristian-Work/vkd3d-proton",
+            );
+            ui.hyperlink_to(
+                "DXVK async · Sporif",
+                "https://github.com/Sporif/dxvk-async",
+            );
+            ui.hyperlink_to(
+                "DXVK GPLAsync · Ph42oN",
+                "https://gitlab.com/Ph42oN/dxvk-gplasync",
+            );
         });
     }
 
@@ -1094,8 +1417,26 @@ fn is_integrated_gpu(model: &str) -> bool {
         || model.contains("radeon 780m")
 }
 
-fn infer_codename(model: &str) -> String {
-    if model.to_ascii_lowercase().contains("n5100") {
+fn normalize_cpu_vendor(vendor_id: &str, model: &str) -> String {
+    let vendor = vendor_id.to_ascii_lowercase();
+    let model_lower = model.to_ascii_lowercase();
+    if vendor.contains("intel") || model_lower.starts_with("intel ") {
+        "Intel".into()
+    } else if vendor.contains("amd")
+        || model_lower.starts_with("amd ")
+        || model_lower.contains("ryzen")
+        || model_lower.contains("threadripper")
+    {
+        "AMD".into()
+    } else if vendor_id.trim().is_empty() {
+        "Fabricante não identificado".into()
+    } else {
+        vendor_id.trim().into()
+    }
+}
+
+fn infer_codename(vendor: &str, model: &str) -> String {
+    if vendor.eq_ignore_ascii_case("Intel") && model.to_ascii_lowercase().contains("n5100") {
         "Jasper Lake (inferido pelo modelo)".into()
     } else {
         "Não identificado com confiança".into()
@@ -1110,7 +1451,7 @@ fn read_hardware() -> Result<HardwareInfo, String> {
         .map(|cpu| cpu.brand().trim().to_string())
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "Modelo não informado".into());
-    let cpu_vendor = cpu
+    let cpu_vendor_id = cpu
         .map(|cpu| cpu.vendor_id().trim().to_string())
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "Fabricante não identificado".into());
@@ -1121,15 +1462,17 @@ fn read_hardware() -> Result<HardwareInfo, String> {
         sysinfo::System::os_version().unwrap_or_default(),
     ]
     .join(" ");
+    let cpu_vendor = normalize_cpu_vendor(&cpu_vendor_id, &cpu_model);
     let mut gpus = read_gpu_names()?;
     let has_discrete_gpu = gpus.iter().any(|model| !is_integrated_gpu(model));
     if has_discrete_gpu {
         gpus.retain(|model| !is_integrated_gpu(model));
     }
+    let codename = infer_codename(&cpu_vendor, &cpu_model);
     Ok(HardwareInfo {
         os,
         cpu_vendor,
-        codename: infer_codename(&cpu_model),
+        codename,
         cpu_model,
         ram_total: total_memory,
         ram_available: available_memory,
@@ -1322,6 +1665,81 @@ fn parse_release_asset(asset: &serde_json::Value) -> Option<(String, String, Opt
 mod tests {
     use super::*;
 
+    fn sample_game(
+        id: &str,
+        title: &str,
+        path: &str,
+        favorite: bool,
+        added_at: &str,
+        last_played: Option<&str>,
+    ) -> GameEntry {
+        GameEntry {
+            id: id.into(),
+            title: title.into(),
+            path: PathBuf::from(path),
+            added_at: added_at.into(),
+            last_played: last_played.map(str::to_string),
+            favorite,
+            profile: GraphicsProfile::default(),
+        }
+    }
+
+    #[test]
+    fn favorites_search_and_history_filters_are_scoped_correctly() {
+        let games = vec![
+            sample_game(
+                "a",
+                "Alpha",
+                "C:/Games/Alpha.exe",
+                true,
+                "1",
+                Some("2026-01-01 10:00"),
+            ),
+            sample_game(
+                "b",
+                "Bravo",
+                "D:/Games/Bravo.exe",
+                false,
+                "2",
+                Some("2026-01-02 10:00"),
+            ),
+            sample_game("c", "Charlie", "C:/Games/Charlie.exe", true, "3", None),
+        ];
+        assert_eq!(
+            filter_game_ids(&games, Page::Favorites, "", true),
+            vec!["a", "c"]
+        );
+        assert_eq!(
+            filter_game_ids(&games, Page::Favorites, "d:/games/bravo", true),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            filter_game_ids(&games, Page::Library, "CHARLIE", true),
+            vec!["c"]
+        );
+        assert_eq!(
+            filter_game_ids(&games, Page::History, "", true),
+            vec!["a", "b"]
+        );
+    }
+
+    #[test]
+    fn game_sorting_is_alphabetical_or_by_latest_launch_timestamp() {
+        let games = vec![
+            sample_game("b", "Bravo", "B.exe", false, "2", Some("2026-01-02 10:00")),
+            sample_game("c", "Charlie", "C.exe", false, "3", None),
+            sample_game("a", "Alpha", "A.exe", false, "1", Some("2026-01-01 10:00")),
+        ];
+        assert_eq!(
+            filter_game_ids(&games, Page::Library, "", true),
+            vec!["a", "b", "c"]
+        );
+        assert_eq!(
+            filter_game_ids(&games, Page::History, "", false),
+            vec!["b", "a"]
+        );
+    }
+
     #[test]
     fn parses_github_release_page_as_repository() {
         let repo = parse_repository("https://github.com/Sporif/dxvk-async/releases").unwrap();
@@ -1378,11 +1796,40 @@ mod tests {
 
     #[test]
     fn only_maps_the_explicit_n5100_codename() {
-        assert!(infer_codename("Intel Celeron N5100").contains("Jasper Lake"));
+        assert!(infer_codename("Intel", "Intel Celeron N5100").contains("Jasper Lake"));
         assert_eq!(
-            infer_codename("AMD Ryzen 5"),
+            infer_codename("AMD", "AMD Ryzen 5"),
             "Não identificado com confiança"
         );
+        assert_eq!(
+            infer_codename("AMD", "AMD N5100"),
+            "Não identificado com confiança"
+        );
+    }
+
+    #[test]
+    fn normalizes_identifiable_cpu_vendors() {
+        assert_eq!(
+            normalize_cpu_vendor("GenuineIntel", "Celeron N5100"),
+            "Intel"
+        );
+        assert_eq!(normalize_cpu_vendor("AuthenticAMD", "Ryzen 5"), "AMD");
+        assert_eq!(
+            normalize_cpu_vendor("", "Mystery CPU"),
+            "Fabricante não identificado"
+        );
+    }
+
+    #[test]
+    fn old_library_game_records_default_to_not_favorite() {
+        let game: GameEntry = serde_json::from_value(serde_json::json!({
+            "id": "old-entry",
+            "title": "Local game",
+            "path": "C:/Games/game.exe"
+        }))
+        .unwrap();
+        assert!(!game.favorite);
+        assert!(game.last_played.is_none());
     }
 
     #[test]

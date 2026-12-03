@@ -1,8 +1,12 @@
-# VKxd Launcher — branch Rust nativo
+# VKxd Launcher — Native Rust
 
-Esta branch, `native-rust`, contém uma variante desktop feita em Rust com janela `egui/eframe`, sem aplicação web, Electron, Chromium ou WebView. A branch `main` continua com a versão Electron; `native-windows` contém a alternativa WPF/C#.
+This branch, `native-rust`, contains the Rust-native Windows desktop implementation of VKxd Launcher. It is maintained independently from `main` (Electron) and `native-windows` (WPF/C#); those branches are not merged by this variant.
 
-O código Rust e as instruções estão em [`NativeRust/`](NativeRust/README.md). No Windows com Rust stable, rode:
+The interface is written in Brazilian Portuguese and uses a native `egui`/`eframe` window with the `wgpu` renderer. It does not embed HTML, Electron, Chromium, or a WebView. See [`NativeRust/README.md`](NativeRust/README.md) for features, safeguards, build instructions, and limitations.
+
+## Build and test
+
+With stable Rust installed, run from the repository root:
 
 ```powershell
 cargo fmt --manifest-path NativeRust/Cargo.toml --check
@@ -10,6 +14,8 @@ cargo test --manifest-path NativeRust/Cargo.toml --locked
 cargo build --manifest-path NativeRust/Cargo.toml --locked --release
 ```
 
-O executável é `NativeRust/target/release/vkxd-launcher.exe`. O workflow [Build VKxd Launcher Rust Native for Windows](.github/workflows/native-rust.yml) testa, compila x64 e executa um smoke test Windows que verifica se a janela principal aparece e responde.
+The Windows x64 executable is written to `NativeRust/target/release/vkxd-launcher.exe`. GitHub Actions runs formatting, unit tests, a Windows release build, and a strict native-window smoke test before uploading a 30-day artifact. No signed installer or permanent GitHub release is provided. A successful compile alone is not proof that the main window opened.
 
-A versão Rust oferece biblioteca local, cadastro de jogos `.exe`, inventário de CPU/RAM/GPU sem estimar VRAM, consulta de releases públicas do GitHub/GitLab, perfis e aplicação/restauração explícita de DLLs DXVK/VKD3D por jogo com backup e verificação de conflitos. Aplicar camadas pode acionar anti-cheat; isso não garante compatibilidade ou desempenho. Consulte o [README da versão nativa](NativeRust/README.md) para segurança e limitações.
+## Validation status
+
+The latest recorded Windows run before the current renderer changes was workflow [46992720345](https://github.com/katakishi0/launchek/actions/runs/46992720345). It failed the strict smoke test: the former OpenGL renderer reported `egui_glow requires opengl 2.0+` and showed the startup-error dialog instead of the main window. The renderer was changed to `wgpu`; that change and the expanded interface still require a fresh Windows workflow and passing smoke test. **Do not treat this branch as Windows-smoke-validated or distribute its executable as a verified working build until that workflow passes.**
