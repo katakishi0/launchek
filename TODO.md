@@ -1,12 +1,13 @@
-# VKxd Launcher — TODO
+# VKxd Launcher — Native Python TODO
 
-- [x] **Marca e interface:** renomear para VKxd Launcher; manter interface em português, identidade escura/neon e responsiva; remover jogos fictícios e informações fixas de hardware.
-- [x] **Biblioteca pessoal:** iniciar vazia; adicionar jogos apenas por ação do usuário; mostrar entradas adicionadas em Meus jogos, Favoritos, Histórico e Jogos recentes; remover entrada sem apagar o executável original.
-- [x] **App Windows:** criar wrapper Electron com seletor nativo de `.exe`, persistência local do caminho e abertura normal do executável selecionado.
-- [x] **Detecção de hardware:** obter CPU/fabricante/modelo, inferir codinome apenas para modelos mapeados, informar sistema, RAM e controladores gráficos; mostrar VRAM só quando reportada; omitir iGPU da lista principal quando uma GPU dedicada for detectada.
-- [x] **Preview web com limite honesto:** não afirmar que o navegador sabe modelo exato de CPU/GPU ou VRAM; expor somente capacidades aproximadas que o navegador permite e orientar uso do app Windows para inventário completo.
-- [x] **Recomendações gráficas:** gerar sugestões heurísticas com base no inventário, explicar que não medem compatibilidade e não aplicar mudanças automaticamente.
-- [x] **Perfis por jogo:** disponibilizar API/layer driver controls, fonte DXVK/VKD3D, tags de release, HUD/cache e opção experimental async; salvar localmente por jogo e explicar que esta versão não aplica overrides ao processo.
-- [x] **Catálogo de forks:** incluir links de exemplo para DXVK GPLAsync e Sporif DXVK async; permitir cadastrar URL pública GitHub/GitLab e consultar releases/tag públicas para seleção por jogo.
-- [x] **Workflow Windows:** adicionar GitHub Actions em `main` e execução manual para gerar instalador NSIS x64, anexando o `.exe` como artefato de CI sem publicar release automaticamente.
-- [ ] **Aplicação opcional de camadas:** não copiar nem injetar DLLs nesta versão. Se o usuário pedir essa etapa, desenhar antes um fluxo explícito por jogo, com backup/restauração e avisos de anti-cheat/licença, e testar com jogo/drivers concretos.
+Checklist for the `native-python` branch. A checked implementation item does not mean the Windows GUI has passed its smoke test.
+
+- [x] **Native desktop shell:** PySide6 Qt Widgets; no embedded Electron, Chromium, HTML, or WebView UI.
+- [x] **Brazilian Portuguese UI:** home, manual library, favorites, history, game profiles, release catalog, hardware, and safety notes.
+- [x] **Manual library and local state:** empty by default, explicit executable selection, persistent records, and non-destructive library removal.
+- [x] **Hardware reporting:** conservative vendor/codename handling, no invented VRAM, and conditional omission of recognized integrated graphics.
+- [x] **Release metadata and package safeguards:** public GitHub/GitLab metadata, constrained HTTPS, bounded downloads/extraction, PE architecture checks, DLL allowlist, backup, hashes, and conflict-preserving restore.
+- [x] **Warnings and preferences scope:** explain anti-cheat, game terms, ban risk, upstream limits, and non-guaranteed HUD/async/cache preferences.
+- [x] **Windows workflow and strict smoke implementation:** exact main-window title and `WM_NULL` response; error dialog is a failure.
+- [ ] **Windows validation:** run `.github/workflows/native-python.yml` and require the real main window smoke to pass. Until then, this variant is not Windows-verified.
+- [ ] **Artifact record:** only after a passing run, record the run ID, artifact name, 30-day retention, and smoke evidence here and in `NativePython/README.md`.

@@ -1,6 +1,0 @@
-Visual assets used in the Nebula Launcher prototype:
-- neon-city-wide.jpg — Unsplash image search result (thumbnail catalog index 6)
-- neon-street.jpg — Unsplash image search result (thumbnail catalog index 7)
-- neon-city-night.jpg — Unsplash image search result (thumbnail catalog index 8)
-Source collection: https://unsplash.com/
-These images were copied into this project's public/assets directory from the search tool's downloaded local results.

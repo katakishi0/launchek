@@ -1,74 +1,32 @@
-<div align="center">
-  <img src="public/favicon.svg" width="78" alt="VKxd Launcher mark" />
-  <h1>VKxd Launcher</h1>
-  <p>A local Windows game library with per-game graphics profiles.</p>
-  <p>
-    <a href="https://github.com/katakishi0/launchek/actions/workflows/windows-build.yml">Download the Windows build</a>
-    · <a href="#getting-started">Getting started</a>
-    · <a href="https://github.com/katakishi0/launchek/issues">Report an issue</a>
-  </p>
-  <p><a href="https://github.com/katakishi0/launchek/actions/workflows/windows-build.yml"><img src="https://github.com/katakishi0/launchek/actions/workflows/windows-build.yml/badge.svg?branch=main" alt="Windows build status" /></a></p>
-</div>
+# VKxd Launcher
 
-VKxd Launcher is a Windows desktop application for organizing executables that you add yourself, keeping graphics preferences by game, and reviewing public DXVK, VKD3D-Proton, and community-fork releases. The interface is in Brazilian Portuguese. The library starts empty; the app does not scan for or invent games.
+A native desktop launcher for Windows, implemented in Python with PySide6 Widgets. This branch keeps the launcher UI in Qt widgets and does not embed Electron, Chromium, HTML, or a WebView.
 
-> **Build status:** Windows installers are uploaded as GitHub Actions artifacts and retained for 30 days. This repository does not currently publish a permanent GitHub Release, and the installer is not digitally signed.
+> **Validation status:** core unit tests and a local GUI instantiation are development checks only. The Windows build and strict real-window smoke test must pass before this variant can be called verified or treated as a release. No signed installer or permanent release is provided.
 
-## Features
+## Current scope
 
-- Add a Windows `.exe` through the native file picker, launch it from the library, mark it as a favorite, and review launch history and recent games.
-- View CPU, operating system, RAM, and detected graphics controllers in the Windows app. VRAM is shown only when the system reports it; shared memory is not presented as dedicated VRAM. Integrated graphics are omitted from the primary list when a discrete GPU is detected. Codename inference is limited to explicit model mappings, currently including Intel N5100 / Jasper Lake.
-- Save per-game preferences for Direct3D API, graphics layer, release source, DXVK HUD, shader-cache and experimental async options. The app explains that these choices do not prove Vulkan support or game compatibility.
-- Browse official DXVK and VKD3D-Proton release sources, review the supplied Ph42oN DXVK GPLAsync and Sporif DXVK async examples, and add public HTTPS GitHub or GitLab repositories to inspect release tags.
-- Use hardware-based recommendations as starting heuristics only. They are not compatibility tests, performance measurements, or automatic system changes.
+- Brazilian Portuguese desktop UI with home, manually managed library, favorites, history, game profiles, release catalog, hardware information, and safety notes.
+- The library starts empty. Users select executable files explicitly; removing a library record does not delete the game executable.
+- Public release metadata lookup for GitHub and GitLab projects, with constrained HTTPS hosts and archive handling.
+- Optional DXVK and VKD3D-Proton package operations are explicitly separate from game launching. Applying and restoring are separate, confirmed actions; the application validates the PE architecture, keeps per-game backups and hashes, and preserves files changed by another installer as conflicts.
+- Hardware recommendations are heuristics, not compatibility, performance, stability, or Vulkan/ICD guarantees. VRAM is not invented. An integrated GPU is omitted only when a discrete GPU is recognized.
 
-## Download and install
+The DXVK/VKD3D-Proton and community-fork options are not claims of upstream Windows-game support. HUD, async, and cache preferences are profile metadata; they do not guarantee that a selected build honors them. DLL changes can violate a game's terms, trigger anti-cheat, break a game, or result in a ban. Review the game's rules and upstream documentation before applying anything.
 
-1. Open the [Windows build workflow](https://github.com/katakishi0/launchek/actions/workflows/windows-build.yml) and choose a successful run on `main`.
-2. Download its `VKxd-Launcher-Windows-<commit>` artifact and extract the archive.
-3. Run the included NSIS installer, then open **VKxd Launcher** from the Start menu or desktop shortcut.
-4. Select **Adicionar um jogo** and choose the game's executable. Create a graphics profile only after adding a game.
+## Build and test
 
-The workflow checks the packaged desktop renderer before it uploads the installer. Artifacts expire after 30 days; use the current successful run rather than an older download if the launcher opens to a blank window.
+Requirements: Windows x64, Python 3.12, and the dependencies in `NativePython/requirements.txt`.
 
-## Build from source
-
-Requirements: Windows, Node.js 22, and pnpm 11.25.0.
-
-```bash
-pnpm install --frozen-lockfile
-pnpm dev
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r NativePython/requirements.txt
+python -m unittest discover -s NativePython/tests -t NativePython -v
+pyinstaller --noconfirm --clean --onefile --windowed --name vkxd-launcher-python --paths NativePython NativePython/launcher_entry.py
+.\NativePython\scripts\windows-smoke.ps1 .\dist\vkxd-launcher-python.exe
 ```
 
-The browser preview runs through the project's Vite Preview. It cannot reliably expose the exact CPU model, GPU model, or VRAM. To run the Electron desktop shell during development, keep the Vite server running and start a second terminal:
+The Windows Actions workflow runs the tests, builds the standalone executable, and requires the main window to answer a `WM_NULL` message under the expected title. Only a passing run uploads the executable artifact; configured artifact retention is 30 days. CI artifacts are not digitally signed.
 
-```bash
-pnpm desktop:dev
-```
-
-Build a Windows installer with:
-
-```bash
-pnpm desktop:build:win
-```
-
-The output is written to `release/`. The GitHub Actions workflow also supports a manual run from the Actions page.
-
-## Important limits
-
-This branch is the Electron desktop variant. Selecting DXVK, VKD3D-Proton, a release, HUD, async, or cache option **only saves a local preference**. This version does not download, install, apply, or restore game DLLs, does not inject code into a process, and does not pass those profile preferences to the launched game. Launching a game simply opens the executable you selected.
-
-The launcher does not install or replace graphics drivers, verify a Vulkan ICD, test a game's API, or establish compatibility. VKD3D-Proton is primarily focused on Proton/Wine; Windows behavior depends on the game and driver. Community forks are third-party software. Review their source, license, and risks before using them.
-
-## Troubleshooting
-
-- **The window is blank or only shows its background:** install a fresh artifact from a successful Windows workflow run. The packaged smoke test verifies the actual Home dashboard, stylesheet, and desktop bridge. If the problem continues, include the launcher log from Electron's application data directory when opening an issue.
-- **No release tags appear:** confirm the repository is public and contains releases. GitHub/GitLab rate limits, network access, and repositories without published releases can prevent results.
-- **Hardware values are missing:** the app reports what Windows and its inventory library expose. It does not estimate VRAM or infer an unrecognized codename.
-- **A game does not start:** verify the selected executable and its permissions. The launcher does not change the game's files or graphics driver.
-
-## Credits and license
-
-The in-app brand mark is the project SVG at [`public/favicon.svg`](public/favicon.svg). Prototype image attribution notes are kept in [`public/assets/credits.txt`](public/assets/credits.txt); those watermarked prototype images are not displayed by the current interface. Electron, Vite, `systeminformation`, and other dependencies retain their respective upstream licenses.
-
-There is no repository-wide `LICENSE` file at this time. No additional license is granted by this README; check with the repository owner before redistributing the project.
+See [NativePython/README.md](NativePython/README.md) for implementation details, safeguards, and the current validation checklist.
