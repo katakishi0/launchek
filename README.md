@@ -18,7 +18,7 @@ This branch, `electron`, contains the Electron/Vite implementation source. The d
 
 ## Release status
 
-The published stable release remains [Electron v0.2.0](https://github.com/katakishi0/launchek/releases/tag/electron-v0.2.0). The current branch includes newer interface refinements under Windows executable validation; they are not part of the existing release, and this update does not create or republish a release.
+The published stable release remains [Electron v0.2.0](https://github.com/katakishi0/launchek/releases/tag/electron-v0.2.0). Commit `d4442bb` passed [Windows workflow run #47032141158](https://github.com/katakishi0/launchek/actions/runs/47032141158) on 2026-12-03: CI launched `release\\win-unpacked\\VKxd Launcher.exe --smoke` on Windows and confirmed the empty library, nine navigation entries, all three palettes, fork-dialog ARIA/focus and close paths, reduced motion, real scrolling with hidden scrollbar chrome, and responsive layouts at seven widths. The run also produced and uploaded temporary portable ZIP and Setup installer workflow artifacts. This validates the packaged renderer smoke, not real-game launching or every Windows device. The existing stable release and its assets were not changed or republished.
 
 ## Current scope
 
