@@ -32,4 +32,6 @@ The Windows workflow runs on Windows x64, runs the unit suite, builds a one-file
 
 ## Validation status
 
-The unit suite and compile checks are local development evidence only. Instantiating the interface in an offscreen non-Windows environment, if available, is not the Windows smoke test. **Do not call this variant verified or functional on Windows until the latest `native-python` workflow passes the real-window smoke test.** Update this section with the exact Actions run and artifact details only after that happens.
+Windows run [47006144901](https://github.com/katakishi0/launchek/actions/runs/47006144901) validated code commit `bc79c4508218e3b2a407cecc34c4d516d26a5260`: build and 13 unit tests passed, and the strict smoke reported `PASS: responsive main window 'VKxd Launcher — Python nativo' (PID 1204)` after a successful `WM_NULL` probe.
+
+The uploaded artifact is `VKxd-Launcher-Native-Python-Windows-x64-bc79c4508218e3b2a407cecc34c4d516d26a5260` (41,489,356 bytes), retained until 2027-01-02 00:48:29 UTC. This is a workflow artifact, not a signed installer or permanent release. The local offscreen GUI check is additional development evidence, not the Windows smoke test.

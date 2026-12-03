@@ -14,4 +14,4 @@ Maintain `native-python` as a Windows desktop variant implemented with PySide6 W
 
 ## Current status
 
-The Python implementation is under development. No `native-python` Windows workflow result has yet been recorded. It must not be called Windows-verified until the real main-window smoke passes.
+Windows workflow [47006144901](https://github.com/katakishi0/launchek/actions/runs/47006144901) passed for commit `bc79c4508218e3b2a407cecc34c4d516d26a5260`: the Windows build and 13 unit tests succeeded, and the strict smoke confirmed the real main window's exact title and `WM_NULL` response. The artifact is recorded in `NativePython/README.md` and is retained until 2027-01-02 00:48:29 UTC. Keep documenting only verified scope; no signing or permanent release is claimed.

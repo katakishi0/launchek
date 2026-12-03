@@ -2,7 +2,7 @@
 
 A native desktop launcher for Windows, implemented in Python with PySide6 Widgets. This branch keeps the launcher UI in Qt widgets and does not embed Electron, Chromium, HTML, or a WebView.
 
-> **Validation status:** core unit tests and a local GUI instantiation are development checks only. The Windows build and strict real-window smoke test must pass before this variant can be called verified or treated as a release. No signed installer or permanent release is provided.
+> **Windows validation:** workflow [47006144901](https://github.com/katakishi0/launchek/actions/runs/47006144901) for commit `bc79c4508218e3b2a407cecc34c4d516d26a5260` passed the Windows build, all 13 unit tests, and the strict real-window smoke (`VKxd Launcher — Python nativo` answered `WM_NULL`). Its artifact expires on 2027-01-02 at 00:48 UTC. This is a CI artifact, not a signed installer or permanent release.
 
 ## Current scope
 
