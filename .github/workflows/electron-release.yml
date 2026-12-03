@@ -1,0 +1,208 @@
+name: Build and publish VKxd Launcher Electron release
+
+on:
+  push:
+    tags:
+      - 'electron-v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: electron-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+
+      - name: Validate stable tag and package version
+        id: version
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^electron-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+            throw "Only stable electron-vX.Y.Z tags are accepted; got '$tag'."
+          }
+          $tagVersion = "$($Matches[1]).$($Matches[2]).$($Matches[3])"
+          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($tagVersion -ne $packageVersion) {
+            throw "Tag version $tagVersion does not match package.json version $packageVersion."
+          }
+          "version=$tagVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Refuse to replace an existing release
+        uses: actions/github-script@v7
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            try {
+              const existing = await github.rest.repos.getReleaseByTag({
+                owner,
+                repo,
+                tag: process.env.RELEASE_TAG,
+              });
+              core.setFailed(`Release ${process.env.RELEASE_TAG} already exists (release ${existing.data.id}); refusing to modify it.`);
+            } catch (error) {
+              if (error.status !== 404) throw error;
+            }
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web interface
+        run: pnpm build
+
+      - name: Build unpacked Windows application
+        run: pnpm exec electron-builder --win dir --x64 --publish never
+
+      - name: Smoke test packaged executable
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:GITHUB_WORKSPACE 'release\win-unpacked\VKxd Launcher.exe'
+          if (-not (Test-Path $exe)) { throw "Packaged executable not found: $exe" }
+          $LASTEXITCODE = 0
+          $output = & $exe --smoke 2>&1 | Out-String
+          $output | Write-Host
+          if ($output -match 'SMOKE_FAILED') { throw "Packaged renderer reported a smoke failure: $output" }
+          if ($output -notmatch 'SMOKE_OK ') { throw "Packaged renderer did not report a successful smoke: $output" }
+          if ($null -ne $LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "Packaged renderer smoke exited with code $LASTEXITCODE" }
+
+      - name: Package portable Windows ZIP and checksum
+        id: portable
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $portableRoot = Join-Path $env:GITHUB_WORKSPACE 'release\portable'
+          if (Test-Path $portableRoot) { Remove-Item $portableRoot -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $portableRoot | Out-Null
+          Copy-Item -Path (Join-Path $env:GITHUB_WORKSPACE 'release\win-unpacked\*') -Destination $portableRoot -Recurse -Force
+          @'
+          VKxd Launcher — Electron Portable
+
+          Extract this ZIP to a folder and run "VKxd Launcher.exe". No installer is required.
+          Keep the extracted files together. This build targets Windows x64.
+          '@ | Set-Content -Path (Join-Path $portableRoot 'README-PORTABLE.txt') -Encoding utf8
+          $portableZip = "release\VKxd-Launcher-Electron-$version-x64-Portable.zip"
+          Compress-Archive -Path (Join-Path $portableRoot '*') -DestinationPath $portableZip -CompressionLevel Optimal
+          $digest = (Get-FileHash -LiteralPath $portableZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  $(Split-Path $portableZip -Leaf)" | Set-Content -Path "$portableZip.sha256.txt" -Encoding ascii
+
+      - name: Build Windows installer
+        run: pnpm exec electron-builder --win nsis --x64 --publish never
+
+      - name: Generate installer checksum
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem -LiteralPath 'release' -Filter '*.exe' -File | Where-Object { $_.Name -notlike '*Portable*' })
+          if ($installers.Count -ne 1) { throw "Expected exactly one Windows installer; found $($installers.Count)." }
+          foreach ($installer in $installers) {
+            $digest = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$digest  $($installer.Name)" | Set-Content -Path "$($installer.FullName).sha256.txt" -Encoding ascii
+          }
+
+      - name: Validate all release assets and checksums
+        id: assets
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $portable = Join-Path $env:GITHUB_WORKSPACE "release\VKxd-Launcher-Electron-$version-x64-Portable.zip"
+          $installers = @(Get-ChildItem -LiteralPath 'release' -Filter '*.exe' -File | Where-Object { $_.Name -notlike '*Portable*' })
+          if ($installers.Count -ne 1) { throw "Expected exactly one Windows installer; found $($installers.Count)." }
+          if (-not (Test-Path -LiteralPath $portable)) { throw "Portable package is missing: $portable" }
+          $installer = $installers[0]
+          $pairs = @(
+            @{ File = $portable; Sidecar = "$portable.sha256.txt" },
+            @{ File = $installer.FullName; Sidecar = "$($installer.FullName).sha256.txt" }
+          )
+          foreach ($pair in $pairs) {
+            if (-not (Test-Path -LiteralPath $pair.Sidecar)) { throw "SHA-256 sidecar is missing: $($pair.Sidecar)" }
+            $expected = ((Get-Content -LiteralPath $pair.Sidecar -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+            $actual = (Get-FileHash -LiteralPath $pair.File -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($expected -ne $actual) { throw "SHA-256 mismatch for $($pair.File)." }
+          }
+          $assetNames = @(
+            (Split-Path $installer.FullName -Leaf),
+            (Split-Path "$($installer.FullName).sha256.txt" -Leaf),
+            (Split-Path $portable -Leaf),
+            (Split-Path "$portable.sha256.txt" -Leaf)
+          )
+          "names=$((ConvertTo-Json -InputObject $assetNames -Compress))" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          $assetNames | ForEach-Object { Write-Host "Validated release asset: $_" }
+
+      - name: Create draft release and upload assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: VKxd Launcher Electron v${{ steps.version.outputs.version }}
+          draft: true
+          prerelease: false
+          files: |
+            release/*.exe
+            release/*.exe.sha256.txt
+            release/*-Portable.zip
+            release/*-Portable.zip.sha256.txt
+          body: |
+            Stable Windows x64 release of VKxd Launcher Electron.
+
+            ## Highlights
+            - Refined themes, responsive navigation, and a more accessible fork-repository dialog.
+            - Subtle interface animation respects the operating system's reduced-motion preference.
+            - The About screen reports the packaged version, including for existing local profiles.
+
+            ## Downloads
+            - Windows x64 installer and portable ZIP.
+            - SHA-256 sidecar for each download.
+
+            ## Verification
+            - Built and smoke-tested from the packaged Windows executable before publication.
+            - Smoke coverage includes the application version, dialog behavior, themes, and seven responsive viewport widths.
+
+            The in-app update checker detects stable `electron-vX.Y.Z` releases. Updates are not installed automatically.
+
+      - name: Verify draft assets and publish stable release
+        uses: actions/github-script@v7
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          EXPECTED_ASSETS: ${{ steps.assets.outputs.names }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const tag = process.env.RELEASE_TAG;
+            const expected = JSON.parse(process.env.EXPECTED_ASSETS);
+            const response = await github.rest.repos.getReleaseByTag({ owner, repo, tag });
+            const release = response.data;
+            const actual = release.assets.map(asset => asset.name);
+            const missing = expected.filter(name => !actual.includes(name));
+            if (missing.length > 0) {
+              throw new Error(`Draft release is missing assets: ${missing.join(', ')}`);
+            }
+            if (!release.draft || release.prerelease) {
+              throw new Error(`Release ${tag} is not an unpublished stable draft; refusing to change its state.`);
+            }
+            await github.rest.repos.updateRelease({
+              owner,
+              repo,
+              release_id: release.id,
+              draft: false,
+              prerelease: false,
+              make_latest: 'true',
+            });
